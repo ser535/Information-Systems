@@ -1,621 +1,159 @@
-BEGIN;
-
--- ============================================================
--- Очистка тестовых данных
--- ============================================================
-
-TRUNCATE TABLE
-    conflict_checks,
-    agent_offers,
-    leads,
-    affiliations,
-    license_activations,
-    llm_settings,
-    business_rules,
-    opponents,
-    agents,
-    clients,
-    users,
-    roles
-RESTART IDENTITY CASCADE;
-
-
--- ============================================================
--- Роли
--- ============================================================
-
 INSERT INTO roles (code, name, description) VALUES
-(
-    'ADMIN',
-    'Администратор',
-    'Управление пользователями, правилами, LLM и лицензией'
-),
-(
-    'MANAGER',
-    'Менеджер по продажам',
-    'Работа с клиентами, лидами, агентами и конфликтами'
-);
+    ('ADMIN', 'Organization Administrator', 'Full access, manages settings and license'),
+    ('MANAGER', 'Sales Manager / Lawyer', 'Works with leads, clients and agents');
 
+INSERT INTO users (email, password_hash, full_name) VALUES
+    ('admin@lawfirm.ru', digest('admin123', 'sha256'), 'Kobik Nikita Alekseevich'),
+    ('manager1@lawfirm.ru', digest('manager123', 'sha256'), 'Gladyshev Ivan'),
+    ('manager2@lawfirm.ru', digest('manager123', 'sha256'), 'Khloptsov Sergey');
 
--- ============================================================
--- Пользователи
---
--- BYTEA ниже -- тестовые заглушки.
--- Реальное хеширование пароля выполняется приложением.
--- ============================================================
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r
+WHERE u.email = 'admin@lawfirm.ru' AND r.code = 'ADMIN';
 
-INSERT INTO users (
-    email,
-    password_hash,
-    full_name,
-    role_id
-)
-VALUES
-(
-    'admin@lawfirm.test',
-    decode('01020304', 'hex'),
-    'Кобик Никита',
-    (SELECT id FROM roles WHERE code = 'ADMIN')
-),
-(
-    'manager1@lawfirm.test',
-    decode('05060708', 'hex'),
-    'Иван Гладышев',
-    (SELECT id FROM roles WHERE code = 'MANAGER')
-),
-(
-    'manager2@lawfirm.test',
-    decode('090a0b0c', 'hex'),
-    'Сергей Хлопцов',
-    (SELECT id FROM roles WHERE code = 'MANAGER')
-);
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r
+WHERE u.email IN ('manager1@lawfirm.ru', 'manager2@lawfirm.ru')
+  AND r.code = 'MANAGER';
 
+INSERT INTO persons (phone, email, address) VALUES
+    ('+79111234567', 'smirnov@mail.ru', 'Saint Petersburg, Nevsky pr. 1'),
+    ('+74951234567', 'info@stroyinvest.ru', 'Moscow, Tverskaya 10'),
+    ('+79111234567', 'a.smirnov@gmail.com', 'Saint Petersburg, Nevsky pr. 1'),
+    ('+74955005555', 'info@sber.ru', 'Moscow, Vavilova 19'),
+    ('+74951112233', 'info@ds-sber.ru', 'Moscow, Vavilova 19/2'),
+    ('+79001112233', 'petrov@agent.ru', NULL),
+    ('+79004445566', 'info@jurposred.ru', NULL),
+    ('+79007778899', 'ivanova@agent.ru', NULL);
 
--- ============================================================
--- Бизнес-правила
--- ============================================================
+INSERT INTO individuals (person_id, full_name, birth_date)
+SELECT p.id, 'Smirnov Aleksey Petrovich', '1980-05-15'
+FROM persons p WHERE p.phone = '+79111234567' AND p.email = 'smirnov@mail.ru';
 
-INSERT INTO business_rules (
-    rule_type,
-    name,
-    definition,
-    is_active,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'agent_priority_duration_days',
-    'Срок приоритета агента',
-    '{"days": 90}'::jsonb,
-    TRUE,
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test')
-),
-(
-    'conflict_of_interest',
-    'Проверка текущих и недавних клиентов',
-    '{"archive_years": 5}'::jsonb,
-    TRUE,
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test')
-),
-(
-    'commission_max_percent',
-    'Максимальная комиссия агента',
-    '{"max_percent": 50}'::jsonb,
-    TRUE,
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'admin@lawfirm.test')
-);
+INSERT INTO individuals (person_id, full_name, birth_date)
+SELECT p.id, 'Smirnov A.P.', '1980-05-15'
+FROM persons p WHERE p.phone = '+79111234567' AND p.email = 'a.smirnov@gmail.com';
 
+INSERT INTO legal_entities (person_id, name, short_name, inn, ogrn)
+SELECT p.id, 'OOO StroyInvest', 'StroyInvest', '7701234567', '1027700123456'
+FROM persons p WHERE p.email = 'info@stroyinvest.ru';
 
--- ============================================================
--- Агенты
--- ============================================================
+INSERT INTO legal_entities (person_id, name, short_name, inn, ogrn)
+SELECT p.id, 'PAO Sberbank', 'Sberbank', '7707083893', '1027700132547'
+FROM persons p WHERE p.email = 'info@sber.ru';
 
-INSERT INTO agents (
-    full_name,
-    phone,
-    email,
-    commission_default,
-    created_by
-)
-VALUES
-(
-    'Агентик мой любимый.',
-    '+79001168333',
-    'lalala@agent.test',
-    10.00,
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-),
-(
-    'ООО "ЮрПосредник"',
-    '+79004445566',
-    'info@jurposred.test',
-    15.00,
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-),
-(
-    'ИП "Иванова М.И."',
-    '+79007778899',
-    'ivanova@agent.test',
-    12.00,
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test')
-);
+INSERT INTO legal_entities (person_id, name, short_name, inn, ogrn)
+SELECT p.id, 'AO Dochernyaya Struktura Sbera', 'DS Sbera', '7731234567', '1127700111222'
+FROM persons p WHERE p.email = 'info@ds-sber.ru';
 
+INSERT INTO clients (person_id, created_by)
+SELECT p.id, (SELECT id FROM users WHERE email = 'admin@lawfirm.ru')
+FROM persons p WHERE p.email IN ('smirnov@mail.ru', 'info@stroyinvest.ru',
+    'a.smirnov@gmail.com', 'info@sber.ru', 'info@ds-sber.ru');
 
--- ============================================================
--- Клиенты
--- ============================================================
+INSERT INTO agents (person_id, commission_default, is_active, created_by)
+SELECT p.id, 10.00, TRUE, (SELECT id FROM users WHERE email = 'admin@lawfirm.ru')
+FROM persons p WHERE p.email = 'petrov@agent.ru';
 
--- Обычный физический клиент.
-INSERT INTO clients (
-    client_type,
-    full_name,
-    phone,
-    email,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'individual',
-    'Смирнов Андрей',
-    '+79111234567',
-    'zirota@test.ru',
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-);
+INSERT INTO agents (person_id, commission_default, is_active, created_by)
+SELECT p.id, 15.00, TRUE, (SELECT id FROM users WHERE email = 'admin@lawfirm.ru')
+FROM persons p WHERE p.email = 'info@jurposred.ru';
 
--- Намеренный дубликат Смирнова:
--- совпадает телефон, имя и почта записаны иначе.
-INSERT INTO clients (
-    client_type,
-    full_name,
-    phone,
-    email,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'individual',
-    'Смирнов А. П.',
-    '+79111234567',
-    'a.smirnov@test.ru',
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test')
-);
+INSERT INTO agents (person_id, commission_default, is_active, created_by)
+SELECT p.id, 12.00, FALSE, (SELECT id FROM users WHERE email = 'admin@lawfirm.ru')
+FROM persons p WHERE p.email = 'ivanova@agent.ru';
 
--- Юридическое лицо.
-INSERT INTO clients (
-    client_type,
-    short_name,
-    inn,
-    ogrn,
-    phone,
-    email,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    
-    'legal',
-    'ООО "Бнал".',
-    '7701234567',
-    '1027700000001',
-    '+79001112233',
-    'info@stroyinvest.test',
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-);
+INSERT INTO opponents (person_id, created_by)
+SELECT p.id, (SELECT id FROM users WHERE email = 'admin@lawfirm.ru')
+FROM persons p WHERE p.email IN ('info@sber.ru', 'info@ds-sber.ru');
 
--- Второй намеренный дубликат:
--- тот же ИНН, другое написание.
-INSERT INTO clients (
-    client_type,
-    short_name,
-    inn,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'legal',
-    'компания обнал',
-    '7701234567',
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test')
-);
+INSERT INTO business_rules (rule_type, name, definition, created_by)
+SELECT 'agent_priority_duration_days', 'Agent priority duration (days)',
+    '{"days": 90}', (SELECT id FROM users WHERE email = 'admin@lawfirm.ru');
 
--- Эта организация является действующим клиентом фирмы
--- и будет использоваться для проверки конфликта.
-INSERT INTO clients (
-    client_type,
-    short_name,
-    inn,
-    ogrn,
-    phone,
-    email,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'legal',
-    'ПАО Сбербанк',
-    '7707083893',
-    '1027700132195',
-    '+74950000000',
-    'client@sber.test',
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-);
+INSERT INTO business_rules (rule_type, name, definition, created_by)
+SELECT 'conflict_of_interest', 'Block cases against current clients',
+    '{"scope": "current_and_archive", "archive_years": 5}',
+    (SELECT id FROM users WHERE email = 'admin@lawfirm.ru');
 
--- Клиент с неполными данными:
--- e-mail и телефон отсутствуют.
-INSERT INTO clients (
-    client_type,
-    short_name,
-    inn,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    'legal',
-    'ООО "БезПочты"',
-    '7812345678',
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test'),
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-);
+INSERT INTO business_rules (rule_type, name, definition, created_by)
+SELECT 'commission_max_percent', 'Maximum agent commission (%)',
+    '{"max_percent": 30}',
+    (SELECT id FROM users WHERE email = 'admin@lawfirm.ru');
 
+INSERT INTO leads (client_id, opponent_id, agent_id, description, amount,
+    commission, status, created_by)
+SELECT
+    (SELECT c.id FROM clients c
+     JOIN persons p ON p.id = c.person_id
+     WHERE p.email = 'smirnov@mail.ru'),
+    (SELECT o.id FROM opponents o
+     JOIN persons p ON p.id = o.person_id
+     WHERE p.email = 'info@sber.ru'),
+    (SELECT a.id FROM agents a
+     JOIN persons p ON p.id = a.person_id
+     WHERE p.email = 'petrov@agent.ru'),
+    'Debt collection on credit',
+    300000.00, 30000.00, 'new',
+    (SELECT id FROM users WHERE email = 'manager1@lawfirm.ru');
 
--- ============================================================
--- Оппоненты
--- ============================================================
+INSERT INTO leads (client_id, opponent_id, agent_id, description, amount,
+    commission, status, created_by)
+SELECT
+    (SELECT c.id FROM clients c
+     JOIN persons p ON p.id = c.person_id
+     WHERE p.email = 'smirnov@mail.ru'),
+    (SELECT o.id FROM opponents o
+     JOIN persons p ON p.id = o.person_id
+     WHERE p.email = 'info@sber.ru'),
+    (SELECT a.id FROM agents a
+     JOIN persons p ON p.id = a.person_id
+     WHERE p.email = 'info@jurposred.ru'),
+    'Debt collection on credit (duplicate lead)',
+    320000.00, 40000.00, 'new',
+    (SELECT id FROM users WHERE email = 'manager2@lawfirm.ru');
 
-INSERT INTO opponents (
-    name,
-    normalized_name,
-    inn,
-    ogrn,
-    is_individual,
-    created_by
-)
-VALUES
-(
-    'ПАО Сбербанк',
-    'сбербанк',
-    '7707083893',
-    '1027700132195',
-    FALSE,
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-),
-(
-    'АО "СберЛогистика"',
-    'сберлогистика',
-    '7707000001',
-    '1027700000002',
-    FALSE,
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-),
-(
-    'ООО "Конкурент-1"',
-    'конкурент 1',
-    '7799887766',
-    '1027700000003',
-    FALSE,
-    (SELECT id FROM users WHERE email = 'manager1@lawfirm.test')
-),
-(
-    'Николаев Виктор Сергеевич',
-    'николаев виктор сергеевич',
-    NULL,
-    NULL,
-    TRUE,
-    (SELECT id FROM users WHERE email = 'manager2@lawfirm.test')
-);
+INSERT INTO leads (client_id, opponent_id, agent_id, description, amount,
+    commission, status, created_by)
+SELECT
+    (SELECT c.id FROM clients c
+     JOIN persons p ON p.id = c.person_id
+     WHERE p.email = 'info@stroyinvest.ru'),
+    (SELECT o.id FROM opponents o
+     JOIN persons p ON p.id = o.person_id
+     WHERE p.email = 'info@ds-sber.ru'),
+    (SELECT a.id FROM agents a
+     JOIN persons p ON p.id = a.person_id
+     WHERE p.email = 'petrov@agent.ru'),
+    'Corporate dispute',
+    1500000.00, 150000.00, 'new',
+    (SELECT id FROM users WHERE email = 'manager1@lawfirm.ru');
 
-
--- ============================================================
--- Аффилированность организаций
---
--- СберЛогистика является дочерней организацией Сбербанка.
--- При этом СберЛогистика сама НЕ находится в clients.
--- Поэтому конфликт по ней будет именно конфликтом
--- через аффилированность, а не прямым совпадением.
--- ============================================================
-
-INSERT INTO affiliations (
-    parent_id,
-    child_id,
-    relation_type,
-    created_by
-)
-VALUES
-(
-    (SELECT id
-       FROM opponents
-      WHERE normalized_name = 'сбербанк'),
-
-    (SELECT id
-       FROM opponents
-      WHERE normalized_name = 'сберлогистика'),
-
-    'subsidiary',
-
-    (SELECT id
-       FROM users
-      WHERE email = 'admin@lawfirm.test')
-);
-
-
--- ============================================================
--- Лиды
--- ============================================================
-
--- Существующий активный лид Сбербанка.
--- Он показывает, что Сбербанк является текущим клиентом фирмы.
-INSERT INTO leads (
-    client_id,
-    opponent_id,
-    description,
-    amount,
-    status,
-    created_by,
-    updated_by,
-    created_at,
-    updated_at
-)
-VALUES
-(
-    (SELECT id FROM clients
-      WHERE short_name = 'ПАО Сбербанк'),
-
-    (SELECT id FROM opponents
-      WHERE normalized_name = 'конкурент 1'),
-
-    'Текущее юридическое сопровождение Сбербанка',
-    1000000.00,
-    'active',
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test'),
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test'),
-
+INSERT INTO leads (client_id, opponent_id, agent_id, description, amount,
+    commission, status, contract_signed_at, created_by)
+SELECT
+    (SELECT c.id FROM clients c
+     JOIN persons p ON p.id = c.person_id
+     WHERE p.email = 'info@stroyinvest.ru'),
+    (SELECT o.id FROM opponents o
+     JOIN persons p ON p.id = o.person_id
+     WHERE p.email = 'info@sber.ru'),
+    (SELECT a.id FROM agents a
+     JOIN persons p ON p.id = a.person_id
+     WHERE p.email = 'petrov@agent.ru'),
+    'Trademark protection',
+    500000.00, 50000.00, 'closed',
     now() - INTERVAL '30 days',
-    now() - INTERVAL '1 day'
-);
+    (SELECT id FROM users WHERE email = 'manager1@lawfirm.ru');
 
-
--- UC-2: прямой конфликт.
-INSERT INTO leads (
-    client_id,
-    opponent_id,
-    description,
-    amount,
-    status,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    (SELECT id FROM clients
-      WHERE ogrn = '1027700000001'),
-
-    (SELECT id FROM opponents
-      WHERE normalized_name = 'сбербанк'),
-
-    'Спор против Сбербанка',
-    300000.00,
-    'checking',
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test'),
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test')
-);
-
-
--- UC-2: конфликт через аффилированность.
-INSERT INTO leads (
-    client_id,
-    opponent_id,
-    description,
-    amount,
-    status,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    (SELECT id FROM clients
-      WHERE ogrn = '1027700000001'),
-
-    (SELECT id FROM opponents
-      WHERE normalized_name = 'сберлогистика'),
-
-    'Спор против дочерней структуры клиента',
-    1500000.00,
-    'checking',
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test'),
-
-    (SELECT id FROM users
-      WHERE email = 'manager1@lawfirm.test')
-);
-
-
--- UC-2: конфликта нет.
--- Этот же лид используется для UC-4.
-INSERT INTO leads (
-    client_id,
-    opponent_id,
-    description,
-    amount,
-    status,
-    created_by,
-    updated_by
-)
-VALUES
-(
-    (SELECT id FROM clients
-      WHERE full_name = 'Смирнов Андрей'),
-
-    (SELECT id FROM opponents
-      WHERE normalized_name = 'конкурент 1'),
-
-    'Защита товарного знака',
-    500000.00,
-    'new',
-
-    (SELECT id FROM users
-      WHERE email = 'manager2@lawfirm.test'),
-
-    (SELECT id FROM users
-      WHERE email = 'manager2@lawfirm.test')
-);
-
-
--- ============================================================
--- Предложения агентов
--- ============================================================
-
--- Действующий приоритет.
--- priority_expires_at заполнит триггер
-INSERT INTO agent_offers (
-    lead_id,
-    agent_id,
-    amount,
-    commission,
-    is_selected,
-    created_by
-)
-VALUES
-(
-    (SELECT id FROM leads
-      WHERE description = 'Защита товарного знака'),
-
-    (SELECT id FROM agents
-      WHERE email = 'lalala@agent.test'),
-
-    500000.00,
-    40000.00,
+INSERT INTO llm_settings (provider, base_url, model, api_token_encrypted,
+    is_active, updated_by)
+VALUES ('yandexgpt',
+    'https://llm.api.cloud.yandex.net/foundationModels/v1',
+    'yandexgpt-lite',
+    pgp_sym_encrypt('test-token-12345', 'secret-key'),
     TRUE,
+    (SELECT id FROM users WHERE email = 'admin@lawfirm.ru'));
 
-    (SELECT id FROM users
-      WHERE email = 'manager2@lawfirm.test')
-);
-
-
--- Второе действующее предложение.
-INSERT INTO agent_offers (
-    lead_id,
-    agent_id,
-    amount,
-    commission,
-    is_selected,
-    created_by
-)
-VALUES
-(
-    (SELECT id FROM leads
-      WHERE description = 'Защита товарного знака'),
-
-    (SELECT id FROM agents
-      WHERE email = 'info@jurposred.test'),
-
-    520000.00,
-    80000.00,
-    FALSE,
-
-    (SELECT id FROM users
-      WHERE email = 'manager2@lawfirm.test')
-);
-
-
--- Намеренно просроченный приоритет.
--- Чистая прибыль здесь самая высокая,
--- но приоритет агента уже недействителен.
-INSERT INTO agent_offers (
-    lead_id,
-    agent_id,
-    amount,
-    commission,
-    priority_expires_at,
-    is_selected,
-    created_by
-)
-VALUES
-(
-    (SELECT id FROM leads
-      WHERE description = 'Защита товарного знака'),
-
-    (SELECT id FROM agents
-      WHERE email = 'ivanova@agent.test'),
-
-    510000.00,
-    10000.00,
-    now() - INTERVAL '1 day',
-    FALSE,
-
-    (SELECT id FROM users
-      WHERE email = 'manager2@lawfirm.test')
-);
-
-
--- ============================================================
--- Настройки LLM
--- ============================================================
-
-INSERT INTO llm_settings (
-    provider,
-    base_url,
-    model,
-    api_token_encrypted,
-    is_active,
-    updated_by
-)
-VALUES
-(
-    'yandexgpt',
-    'https://example.invalid/llm',
-    'test-model',
-    decode('746573742d746f6b656e', 'hex'),
-    TRUE,
-    (SELECT id FROM users
-      WHERE email = 'admin@lawfirm.test')
-);
-
-
--- ============================================================
--- Лицензия
--- ============================================================
-
-INSERT INTO license_activations (
-    installation_id,
-    license_key_hash,
-    activation_secret,
-    token,
-    token_expires_at,
-    activated_by_user_id
-)
-VALUES
-(
-    'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-    decode('0102030405060708', 'hex'),
-    decode('1112131415161718', 'hex'),
-    decode('2122232425262728', 'hex'),
-    now() + INTERVAL '24 hours',
-    (SELECT id FROM users
-      WHERE email = 'admin@lawfirm.test')
-);
-
-COMMIT;
+INSERT INTO license_activations (activation_key, jwt_token, last_successful_sync)
+VALUES ('LAWFIRM-DEMO-2026', 'eyJhbGciOiJIUzI1NiJ9.demo', now());
