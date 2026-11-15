@@ -1,6 +1,6 @@
 BEGIN;
 
-CCREATE OR REPLACE FUNCTION fn_set_updated_at()
+CREATE OR REPLACE FUNCTION fn_set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at := now();
