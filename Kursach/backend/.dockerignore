@@ -1,0 +1,9 @@
+.git
+.gradle
+build
+.idea
+.env
+*.key
+*.pem
+__pycache__
+*.pyc

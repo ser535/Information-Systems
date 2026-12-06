@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: lawfirm_db
+      POSTGRES_USER: lawfirm
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-lawfirm-local}
+    ports: [ '127.0.0.1:5432:5432' ]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/create_database.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/function_find_person_duplicates.sql:/docker-entrypoint-initdb.d/02-duplicates.sql:ro
+      - ./db/check_conflict_of_interest.sql:/docker-entrypoint-initdb.d/03-conflict.sql:ro
+      - ./db/function_calculate_net_profit.sql:/docker-entrypoint-initdb.d/04-profit.sql:ro
+      - ./db/function_expire_stale_leads.sql:/docker-entrypoint-initdb.d/05-expire.sql:ro
+      - ./db/trigger_set_updated_at.sql:/docker-entrypoint-initdb.d/06-updated.sql:ro
+      - ./db/trigger_status_dates.sql:/docker-entrypoint-initdb.d/07-dates.sql:ro
+      - ./db/trigger_protect_closed_case_parties.sql:/docker-entrypoint-initdb.d/08-protect.sql:ro
+      - ./db/trigger_prevent_client_delete.sql:/docker-entrypoint-initdb.d/09-delete.sql:ro
+      - ./db/seed_data.sql:/docker-entrypoint-initdb.d/10-seed.sql:ro
+    healthcheck:
+      test: [ 'CMD-SHELL', 'pg_isready -h 127.0.0.1 -U lawfirm -d lawfirm_db && PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U lawfirm -d lawfirm_db -tAc "SELECT 1 FROM users LIMIT 1" | grep -q "1"' ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/lawfirm_db
+      DB_USER: lawfirm
+      DB_PASSWORD: ${DB_PASSWORD:-lawfirm-local}
+      AFFILIATION_URL: ${AFFILIATION_URL:-}
+      AFFILIATION_TOKEN: ${AFFILIATION_TOKEN:-}
+      DEMO_SEED_PASSWORDS: ${DEMO_SEED_PASSWORDS:-true}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      LICENSE_REQUIRED: ${LICENSE_REQUIRED:-false}
+      LICENSE_URL: ${LICENSE_URL:-}
+      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
+      LICENSE_ISSUER: ${LICENSE_ISSUER:-lawfirm-license}
+      LICENSE_AUDIENCE: ${LICENSE_AUDIENCE:-lawfirm}
+    ports: [ '127.0.0.1:8080:8080' ]
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:
