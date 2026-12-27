@@ -45,7 +45,7 @@ createServer(async (req, res) => {
     }
     res.setHeader(
       'Content-Type',
-      ({ '.js': 'text/javascript', '.css': 'text/css' } as Record<string, string>)[ext] ||
+      ({ '.js': 'text/javascript', '.css': 'text/css', '.ico': 'image/x-icon' } as Record<string, string>)[ext] ||
         'text/html; charset=utf-8',
     );
     res.end(readFileSync(target));

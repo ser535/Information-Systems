@@ -1,3 +1,5 @@
+import { Draft, DraftBar } from '../shared/draft';
+import { Sorting, SortHeader } from '../shared/controls';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -7,10 +9,17 @@ import { Matter, Offer, statuses, offerStates, results, open } from '../core/mod
 import { Modal, Picker, Rub } from '../shared/ui';
 import { CaseForm } from './cases';
 @Component({
-  imports: [FormsModule, DatePipe, RouterLink, Modal, Picker, Rub, CaseForm],
+  imports: [DraftBar, SortHeader, FormsModule, DatePipe, RouterLink, Modal, Picker, Rub, CaseForm],
   templateUrl: './detail.html',
 })
 export class Detail {
+  sort = new Sorting<import("../core/model").Offer>([
+    o => this.s.name(o.agent),
+    o => o.amount,
+    o => o.commission,
+    o => o.profit,
+    o => o.signed ? (o.status === 'closed' ? 'Завершено' : 'Договор подписан') : this.offerStates[o.status]
+  ]);
   route = inject(ActivatedRoute);
   s = inject(Store);
   open = open;
@@ -63,6 +72,11 @@ export class Detail {
       this.commission =
         this.agent && this.amount != null ? Math.round(this.amount * this.percent) / 100 : null;
   }
+  local?: Draft<ReturnType<Detail['snapshot']>>;
+  snapshot() {
+    return { agent: this.agent, amount: this.amount, commission: this.commission,
+      manual: this.manual, reason: this.reason, decision: this.decision, version: this.version };
+  }
   show(action: string, o?: Offer) {
     this.s.clear();
     this.version = this.current?.version;
@@ -74,6 +88,18 @@ export class Detail {
     this.manual = !!o;
     this.reason = '';
     this.decision = '';
+    this.local = action === 'offer' || action === 'review'
+      ? new Draft(this.s, action + ':' + this.current?.id + ':' + this.offerId,
+          () => this.snapshot(), data => {
+            this.agent = data.agent;
+            this.amount = data.amount;
+            this.commission = data.commission;
+            this.manual = data.manual;
+            this.reason = data.reason;
+            this.decision = data.decision;
+            this.version = data.version;
+          })
+      : undefined;
   }
   hide() {
     this.s.clear();
@@ -91,6 +117,7 @@ export class Detail {
           : {}),
     });
     if (w) {
+      if (action === 'offer' || action === 'review') this.local?.finish();
       this.mode.set('');
       if (w.signed) this.s.note.set('Договор подписан');
     } else if (action === 'sign' && this.s.state()) {

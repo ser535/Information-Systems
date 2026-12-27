@@ -7,6 +7,12 @@
       </div>
       <button class="primary" (click)="start()">Создать правило</button>
     </div>
+    @for (copy of copies; track copy.slot) {
+      <div class="entry">
+        <div>{{ copy.doc.name || 'Без названия' }}<small>Черновик в этом браузере</small></div>
+        <button class="secondary" (click)="resume(copy.slot, copy.doc, copy.version)">Продолжить</button>
+      </div>
+    }
     @for (e of entries; track e.id) {
       <div class="entry">
         <div>
@@ -60,7 +66,7 @@
       <h2>Конструктор правил</h2>
       <div class="actions">
         <button class="secondary" (click)="cancel()">К списку</button>
-        <button class="secondary" (click)="submit('save')" [disabled]="!!error || s.busy()">
+        <button class="secondary" (click)="saveDraft()" [disabled]="s.busy()">
           Сохранить черновик
         </button>
         <button
@@ -72,6 +78,8 @@
         </button>
       </div>
     </div>
+    <lf-draft [draft]="local" [compact]="true" />
+    @if (error) { <small>Незавершённое правило можно сохранить в этом браузере.</small> }
     <div class="meta">
       <label>
         Название правила

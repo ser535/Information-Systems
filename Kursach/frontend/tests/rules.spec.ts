@@ -386,3 +386,16 @@ test('Сравнение типов сторон и возврат к значе
   await expect(value).toHaveValue('person');
   await expect(b(p, 'Опубликовать')).toBeEnabled();
 });
+
+test('Незавершённое правило сохраняется локально и восстанавливается', async ({ page: p }) => {
+  await rules(p);
+  await b(p, 'Создать правило').click();
+  await p.getByLabel('Название правила').fill('Рабочая версия');
+  await p.reload();
+  await b(p, 'Правила').click();
+  await b(p, 'Продолжить').click();
+  await expect(p.getByLabel('Название правила')).toHaveValue('Рабочая версия');
+  await expect(b(p, 'Опубликовать')).toBeDisabled();
+  await b(p, 'Сохранить черновик').click();
+  await expect(b(p, 'Продолжить')).toBeVisible();
+});

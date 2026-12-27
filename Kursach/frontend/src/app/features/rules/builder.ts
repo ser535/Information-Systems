@@ -1,3 +1,4 @@
+import { Draft, DraftBar, prefix } from '../../shared/draft';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { encode } from '../../core/bindings';
@@ -50,7 +51,7 @@ const each = (body: Block[]): Block => ({ kind: 'offers', body });
 const template = (name: string, blocks: Block[]): Program => ({ id: 0, name, priority: 10, blocks });
 @Component({
   selector: 'lf-builder',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, Modal],
+  imports: [DraftBar, DatePipe, NgTemplateOutlet, FormsModule, Modal],
   templateUrl: './builder.html',
   styleUrl: './builder.scss',
 })
@@ -166,11 +167,48 @@ export class Builder {
       cases: previews,
     };
   }
-  start(p = template('', []), version = 0) {
+  local!: Draft<{ doc: Program; version: number }>;
+  copies = this.readCopies();
+  readCopies() {
+    const items: { slot: string; doc: Program; version: number }[] = [];
+    const base = prefix(this.s);
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(base + 'program:')) continue;
+        const data = JSON.parse(localStorage.getItem(key)!);
+        if (Array.isArray(data?.doc?.blocks))
+          items.push({ slot: key.slice(base.length), doc: data.doc, version: data.version });
+      }
+    } catch { /* The editor reports storage failures. */ }
+    return items;
+  }
+  get unsafe() {
+    this.local?.write();
+    return this.dirty && this.local.failed;
+  }
+  resume(slot: string, doc: Program, version: number) {
+    const entry = this.entries.find(e => e.id === doc.id);
+    this.start(entry ? this.definition(entry) : template('', []), entry?.version ?? version, slot);
+  }
+  saveDraft() {
+    if (!this.error) return this.submit('save');
+    this.local.write(true);
+    if (!this.local.failed) this.close();
+  }
+  start(p = template('', []), version = 0, slot = 'program:' + (p.id || crypto.randomUUID())) {
     this.s.clear();
     this.doc = structuredClone(p);
     this.version = version;
     this.saved = p.id ? JSON.stringify(p) : '';
+    this.local = new Draft(this.s, slot,
+      () => ({ doc: this.doc!, version: this.version }),
+      data => {
+        this.doc = data.doc;
+        this.version = data.version;
+        this.history = [];
+        this.future = [];
+        this.resetTarget();
+      });
     this.sample = 0;
     this.history = [];
     this.future = [];
@@ -187,12 +225,13 @@ export class Builder {
     this.warning = '';
   }
   close() {
+    this.copies = this.readCopies();
     this.doc = undefined;
     this.resetTarget();
     this.s.clear();
   }
   cancel() {
-    if (this.dirty)
+    if (this.unsafe)
       this.ask('Закрыть редактор?', 'Несохранённые изменения будут потеряны.', () => this.close());
     else this.close();
   }
@@ -379,6 +418,7 @@ export class Builder {
       rule: entry ? undefined : encode(this.doc!),
     });
     if (!w) return;
+    if (!entry) this.local.finish();
     this.close();
     this.s.note.set(
       operation === 'save'
@@ -403,10 +443,12 @@ export class Builder {
             caseId: this.sample,
           }),
         );
+        this.s.activity();
         if (JSON.stringify(this.doc) !== fingerprint) return;
         p.changes = r.changed;
         p.expires = r.expires;
       } catch (error) {
+        if ((error as HttpErrorResponse).status === 401) return this.s.expire();
         this.warning = (error as HttpErrorResponse).error?.message || 'Проверка на сервере не удалась';
         return;
       } finally {

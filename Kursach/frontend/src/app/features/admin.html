@@ -14,14 +14,14 @@
     <table>
       <thead>
         <tr>
-          <th>Сотрудник</th>
-          <th>Роль</th>
-          <th>Доступ</th>
+          <th [lfSort]="sort" [index]="0">Сотрудник</th>
+          <th [lfSort]="sort" [index]="1">Роль</th>
+          <th [lfSort]="sort" [index]="2">Доступ</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
-        @for (u of w.users; track u.id) {
+        @for (u of sort.rows(w.users); track u.id) {
         <tr>
           <td>
             {{ u.name }}
@@ -46,6 +46,7 @@
 </section>
 @if (user(); as u) {
 <lf-modal [heading]="u.id ? 'Изменить доступ' : 'Новый сотрудник'" (dismiss)="close()">
+  @if (staffDraft) { <lf-draft [draft]="staffDraft" /> }
   <form #f="ngForm" (ngSubmit)="saveUser(u)">
     @if (!u.id) {
     <label>
@@ -58,15 +59,17 @@
     </label>
     <label>
       Пароль · от 8 символов
-      <input
+      <lf-secret #secret1775>
+<input
         name="password"
-        type="password"
+        [type]="secret1775.visible() ? 'text' : 'password'"
         autocomplete="new-password"
         required
         minlength="8"
         maxlength="72"
         [(ngModel)]="password"
       />
+</lf-secret>
     </label>
     } @else {
     <p>{{ u.name }} · {{ u.login }}</p>
@@ -122,6 +125,7 @@
 </section>
 @if (rule(); as r) {
 <lf-modal [heading]="types[r.type]" (dismiss)="close()">
+  <lf-draft [draft]="ruleDraft" />
   <form #f="ngForm" (ngSubmit)="saveRule(r)">
     <label>
       Название
@@ -177,14 +181,16 @@
       </label>
       <label>
         Ключ авторизации
-        <input
+        <lf-secret #secret5621>
+<input
           name="token"
-          type="password"
+          [type]="secret5621.visible() ? 'text' : 'password'"
           autocomplete="new-password"
           [required]="!llm.configured"
           [(ngModel)]="token"
           [placeholder]="llm.configured ? 'Оставьте пустым, чтобы сохранить текущий' : ''"
         />
+</lf-secret>
       </label>
       <label class="check">
         <input type="checkbox" name="active" [(ngModel)]="llm.active" />
@@ -224,7 +230,7 @@
     Ключ лицензии
     <input [(ngModel)]="key" autocomplete="off" />
   </label>
-  <div class="action-row">
+  <div class="action-row license-actions">
     <button class="primary" [disabled]="s.busy() || !key.trim()" (click)="license('license')">
       Активировать
     </button>

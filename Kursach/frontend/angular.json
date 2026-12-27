@@ -12,6 +12,7 @@
           "options": {
             "outputPath": "dist/lexflow",
             "index": "src/index.html",
+            "assets": ["src/favicon.ico"],
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.json",
             "styles": ["src/styles.scss"]

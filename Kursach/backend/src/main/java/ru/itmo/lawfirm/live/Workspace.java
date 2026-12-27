@@ -85,6 +85,7 @@ public class Workspace {
     var w = view(actor, obj().put("cursor", start));
     if (request.getSession(false) != null) request.getSession().invalidate();
     session(request, actor);
+    w.put("sessionSeconds", request.getSession().getMaxInactiveInterval());
     return w;
   }
 
@@ -106,7 +107,9 @@ public class Workspace {
     var start = clock.cursor();
     t.getToken();
     var a = actor(req);
-    return req.getServletPath().equals("/api/auth/me") ? a : view(a, obj().put("cursor", start));
+    if (req.getServletPath().equals("/api/auth/me")) return a;
+    return view(a, obj().put("cursor", start))
+        .put("sessionSeconds", req.getSession().getMaxInactiveInterval());
   }
 
   @GetMapping("/persons")

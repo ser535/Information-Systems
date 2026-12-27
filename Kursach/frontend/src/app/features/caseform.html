@@ -1,4 +1,5 @@
 <lf-modal [heading]="matter() ? 'Изменить дело' : 'Новое дело'" (dismiss)="close()">
+  <lf-draft [draft]="local" />
   <form (ngSubmit)="save()">
     @if (stale && matter(); as latest) {
       <div class="notice" role="alert">

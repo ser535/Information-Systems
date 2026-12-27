@@ -17,6 +17,7 @@ server:
     min-response-size: 2KB
   servlet:
     session:
+      timeout: 2h
       cookie:
         same-site: strict
         http-only: true

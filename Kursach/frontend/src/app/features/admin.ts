@@ -1,3 +1,6 @@
+import { Draft, DraftBar } from '../shared/draft';
+import { Secret } from '../shared/controls';
+import { Sorting, SortHeader } from '../shared/controls';
 import { ActivatedRoute } from '@angular/router';
 import { Builder } from './rules/builder';
 import { Component, inject, signal, viewChild, HostListener } from '@angular/core';
@@ -8,21 +11,26 @@ import { types, Rule, User, Settings } from '../core/model';
 import { Modal } from '../shared/ui';
 @Component({
   selector: 'lf-admin',
-  imports: [FormsModule, DatePipe, Modal, Builder],
+  imports: [DraftBar, Secret, SortHeader, FormsModule, DatePipe, Modal, Builder],
   templateUrl: './admin.html',
 })
 export class Admin {
+  sort = new Sorting<import("../core/model").User>([
+    u => u.name,
+    u => Number(!u.admin),
+    u => Number(!u.active)
+  ]);
   s = inject(Store);
   builder = viewChild(Builder);
   leave() {
     return (
-      !this.builder()?.dirty ||
+      !this.builder()?.unsafe ||
       window.confirm('В конструкторе есть несохранённые изменения. Выйти без сохранения?')
     );
   }
   @HostListener('window:beforeunload', ['$event'])
   unload(event: BeforeUnloadEvent) {
-    if (this.builder()?.dirty) event.preventDefault();
+    if (this.builder()?.unsafe) event.preventDefault();
   }
   tabs = ['Сотрудники', 'Правила', 'Интеграции', 'Лицензия'];
   tab = this.s.data().license.valid
@@ -65,12 +73,19 @@ export class Admin {
     this.rule.set(null);
     this.disable.set(null);
   }
+  staffDraft?: Draft<{ name: string; login: string }>;
+  ruleDraft!: Draft<{ name: string; value: number }>;
   editUser(u?: User) {
     this.close();
     this.user.set(u ? { ...u } : { id: 0, name: '', login: '', admin: false, active: true });
+    const person = this.user()!;
+    this.staffDraft = u ? undefined : new Draft(this.s, 'staff:new',
+      () => ({ name: person.name, login: person.login }),
+      data => { person.name = data.name; person.login = data.login; });
   }
   async saveUser(u: User) {
     if (await this.s.request('admin/users', { ...u, password: this.password })) {
+      this.staffDraft?.finish();
       this.close();
       this.s.note.set('Доступ сохранён');
     }
@@ -96,9 +111,14 @@ export class Admin {
       type: t,
       active: true,
     });
+    const rule = this.rule()!;
+    this.ruleDraft = new Draft(this.s, 'policy:' + t,
+      () => ({ name: rule.name, value: rule.value }),
+      data => { rule.name = data.name; rule.value = data.value; });
   }
   async saveRule(r: Rule) {
     if (await this.s.request('admin/rules', r)) {
+      this.ruleDraft.finish();
       this.close();
       this.s.note.set('Правила обновлены');
     }

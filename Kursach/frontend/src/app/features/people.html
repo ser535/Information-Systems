@@ -18,14 +18,14 @@
     <table>
       <thead>
         <tr>
-          <th>Участник</th>
-          <th>Контакты</th>
-          <th>Роли</th>
-          <th>Комиссия</th>
+          <th [lfSort]="sort" [index]="0">Участник</th>
+          <th [lfSort]="sort" [index]="1">Контакты</th>
+          <th [lfSort]="sort" [index]="2">Роли</th>
+          <th [lfSort]="sort" [index]="3">Комиссия</th>
         </tr>
       </thead>
       <tbody>
-        @for (p of list; track p.id) {
+        @for (p of sort.rows(list); track p.id) {
           <tr class="clickable" (click)="edit(p)">
             <td>
               <button class="link">{{ p.name }}</button>
@@ -54,11 +54,12 @@
 }
 @if (draft(); as p) {
   <lf-modal [heading]="heading" (dismiss)="close()">
+    <lf-draft [draft]="local" />
     <form #f="ngForm" (ngSubmit)="save(p)" (input)="reset()">
       @if (newer; as latest) {
         <div class="notice" role="alert">
           Карточка уже изменена. Ваши правки ещё не отправлены.
-          <button class="link" type="button" (click)="edit(latest)">Загрузить новую версию</button>
+          <button class="link" type="button" (click)="local.finish(); edit(latest)">Загрузить новую версию</button>
         </div>
       }
       @if (!p.id) {
@@ -84,7 +85,13 @@
           [placeholder]="p.kind === 'company' ? '10 цифр' : '12 цифр'"
         />
       </label>
-      @if (f.controls['inn']?.invalid) {
+      @if (duplicate(p, 'inn'); as found) {
+          <div class="identifier-warning red" role="alert">
+            ИНН уже зарегистрирован.
+            <button class="link" type="button" (click)="existing(found.id)">{{ found.name }} · № {{ found.id }}</button>
+          </div>
+        }
+        @if (f.controls['inn']?.invalid) {
         <small class="red">ИНН должен содержать {{ p.kind === 'company' ? 10 : 12 }} цифр.</small>
       }
       @if (p.kind === 'company') {
@@ -95,9 +102,15 @@
         <div class="two">
           <label>
             ОГРН
-            <input name="ogrn" [(ngModel)]="p.ogrn" pattern="[0-9]{13}" inputmode="numeric" />
+            <input name="ogrn" placeholder="13 цифр" [(ngModel)]="p.ogrn" pattern="[0-9]{13}" inputmode="numeric" />
           </label>
         </div>
+        @if (duplicate(p, 'ogrn'); as found) {
+          <div class="identifier-warning red" role="alert">
+            ОГРН уже зарегистрирован.
+            <button class="link" type="button" (click)="existing(found.id)">{{ found.name }} · № {{ found.id }}</button>
+          </div>
+        }
         @if (f.controls['ogrn']?.invalid) {
           <small class="red">ОГРН — 13 цифр.</small>
         }
@@ -196,6 +209,8 @@
           [disabled]="
             s.busy() ||
             !!newer ||
+            !!duplicate(p, 'inn') ||
+            !!duplicate(p, 'ogrn') ||
             f.invalid ||
             !p.name.trim() ||
             !p.roles.length ||

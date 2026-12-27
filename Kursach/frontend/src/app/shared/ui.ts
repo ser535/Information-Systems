@@ -32,7 +32,10 @@ export class Modal {
   dismiss = output<void>();
   box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
   ngAfterViewInit() {
-    this.box().nativeElement.showModal();
+    const dialog = this.box().nativeElement;
+    dialog.showModal();
+    // Keep the opening size when validation or suggestions change the content.
+    dialog.style.height = dialog.offsetHeight + 'px';
   }
   cancel(e: Event) {
     e.preventDefault();
@@ -50,6 +53,7 @@ export class Picker {
   visible = false;
   ngOnChanges() {
     if (this.selected()) this.term = this.s.name(this.selected());
+    else if (!this.visible) this.term = "";
   }
   add() {
     const query = this.selected() && this.term === this.s.name(this.selected()) ? '' : this.term.trim();

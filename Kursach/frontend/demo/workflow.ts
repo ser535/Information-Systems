@@ -351,6 +351,10 @@ export function workflow(db: Database, actor: User, path: string, b: Record<stri
       validatePassword(b.newPassword);
       user.hash = password(b.newPassword);
     }
+    if (b.name != null) {
+      requireValue(typeof b.name === 'string' && !!b.name.trim() && b.name.trim().length <= 255, 'Проверьте имя');
+      user.name = b.name.trim();
+    }
     user.login = login;
   } else if (path === 'admin/users') {
     if (b.id) {

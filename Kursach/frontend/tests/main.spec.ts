@@ -26,6 +26,7 @@ test('Обзор, приоритет, подписание и архив', async
   await button(p, 'Закрыть дело').click();
   await button(p, 'Подтвердить').click();
   await expect(p.getByText('Закрыто', { exact: true })).toBeVisible();
+  p.once('dialog', dialog => dialog.accept());
   await button(p, 'Выйти').click();
   await expect(button(p, 'Войти')).toBeVisible();
 });
@@ -220,7 +221,7 @@ test('Запрет обхода уникального ИНН', async ({ page: p
   await dlg.getByLabel('Наименование').fill('Строй');
   await dlg.getByLabel('ИНН').fill('7701234567');
   await dlg.getByLabel('Клиент').check();
-  await button(p, 'Сохранить').click();
+  await expect(button(p, 'Сохранить')).toBeDisabled();
   await expect(dlg.getByText(/уже зарегистрирован/)).toBeVisible();
   await expect(dlg.getByLabel(/несмотря/)).toHaveCount(0);
   await dlg.getByLabel('ИНН').fill('7709876543');
@@ -261,7 +262,7 @@ test('Вложенное создание клиента, оппонента, а
     await expect(dlg.getByLabel('ФИО')).toHaveValue(name);
     await expect(dlg.getByLabel(role, { exact: true })).toBeChecked();
     if (role === 'Агент') await dlg.getByLabel('Комиссия по умолчанию').fill('12');
-    await dlg.getByRole('button', { name: 'Сохранить' }).click();
+    await dlg.getByRole('button', { name: 'Сохранить', exact: true }).click();
     await expect(p.locator('dialog[open]')).toHaveCount(1);
     await expect(field(role)).toHaveValue(name);
   };
@@ -294,6 +295,7 @@ test('Администратор создаёт пользователя без 
   await p.getByLabel(/Пароль/).fill('unique-demo-123');
   await button(p, 'Сохранить').click();
   await expect(p.getByText('testlawyer', { exact: true })).toBeVisible();
+  p.once('dialog', dialog => dialog.accept());
   await button(p, 'Выйти').click();
   const signIn = async (name: string, pass: string) => {
     await p.getByLabel('Логин').fill(name);
@@ -310,13 +312,16 @@ test('Администратор создаёт пользователя без 
   await dlg.getByLabel('Текущий пароль').fill('unique-demo-123');
   await button(p, 'Сохранить').click();
   await expect(dlg.getByRole('alert')).toContainText('уже занят');
+  await dlg.getByLabel('Имя', { exact: true }).fill('Иван Юрист');
   await dlg.getByLabel('Логин').fill('Юрист.1');
   await dlg.getByLabel('Новый пароль', { exact: true }).fill('updated-demo-1');
   await dlg.getByLabel('Повторите новый пароль').fill('no-match');
   await expect(button(p, 'Сохранить')).toBeDisabled();
   await dlg.getByLabel('Повторите новый пароль').fill('updated-demo-1');
   await button(p, 'Сохранить').click();
-  await expect(p.getByText('юрист.1', { exact: true })).toBeVisible();
+  await expect(p.locator('.profile')).toContainText('Логин: юрист.1');
+  await expect(p.locator('.profile')).toContainText('Иван Юрист');
+  p.once('dialog', dialog => dialog.accept());
   await button(p, 'Выйти').click();
   await signIn('testlawyer', 'unique-demo-123');
   await expect(p.getByRole('alert')).toContainText('Неверный');
@@ -342,4 +347,107 @@ test('Логин и пароль можно менять по отдельнос
   await send('auth/logout', {});
   expect((await send('auth/login', { login: 'lawyer2', password: 'manager123' })).status()).toBe(401);
   expect((await send('auth/login', { login: 'lawyer2', password: 'changed-987' })).ok()).toBe(true);
+});
+
+test('Широкий экран, пароль, сортировка, размер профиля и отмена выхода', async ({ page: p }) => {
+  await p.setViewportSize({ width: 2560, height: 1440 });
+  await p.goto('/');
+  await button(p, 'Показать значение').click();
+  await expect(p.getByLabel('Пароль')).toHaveAttribute('type', 'text');
+  await button(p, 'Скрыть значение').click();
+  await expect(p.getByLabel('Пароль')).toHaveAttribute('type', 'password');
+  await login(p);
+  expect((await p.locator('main').boundingBox())!.width).toBeGreaterThan(2100);
+  await p.locator('nav a[href="/cases"]').click();
+  const first = p.locator('th').first();
+  await first.getByRole('button').click();
+  await expect(first).toHaveAttribute('aria-sort', 'ascending');
+  const ids = () => p.locator('td[data-label="№"]').allTextContents();
+  const ascending = (await ids()).map(Number);
+  expect(ascending.length).toBeGreaterThan(1);
+  expect(ascending).toEqual([...ascending].sort((a, b) => a - b));
+  await first.getByRole('button').click();
+  await expect(first).toHaveAttribute('aria-sort', 'descending');
+  expect((await ids()).map(Number)).toEqual(ascending.reverse());
+  await button(p, 'Профиль').click();
+  const dialog = p.getByRole('dialog');
+  await expect(dialog.locator('lf-draft')).toHaveCount(0);
+  const name = dialog.getByLabel('Имя', { exact: true });
+  const original = await name.inputValue();
+  await name.fill('Несохранённое имя');
+  await button(p, 'Отмена').click();
+  await button(p, 'Профиль').click();
+  await expect(name).toHaveValue(original);
+  const before = await dialog.boundingBox();
+  await dialog.getByLabel('Новый пароль', { exact: true }).fill('123');
+  await expect(dialog.getByLabel('Повторите новый пароль')).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual(before);
+  await button(p, 'Отмена').click();
+  p.once('dialog', d => d.dismiss());
+  await button(p, 'Выйти').click();
+  await expect(button(p, 'Профиль')).toBeVisible();
+});
+
+test('Восстановление участника после закрытия вкладки и проверка ОГРН', async ({ page: p, context }) => {
+  await login(p);
+  await p.goto('/persons');
+  await button(p, 'Добавить участника').click();
+  await p.getByRole('combobox', { name: 'Тип' }).selectOption('company');
+  await p.getByLabel('Наименование').fill('Рассвет 5432');
+  await p.getByLabel('ОГРН').fill('1234567890123');
+  await p.close();
+  const next = await context.newPage();
+  await next.goto('/persons');
+  await button(next, 'Добавить участника').click();
+  await expect(next.getByLabel('Наименование')).toHaveValue('Рассвет 5432');
+  await expect(next.getByLabel('ОГРН')).toHaveValue('1234567890123');
+  await next.getByLabel('Клиент').check();
+  await button(next, 'Сохранить').click();
+  await expect(next.getByRole('dialog')).toHaveCount(0);
+  await button(next, 'Добавить участника').click();
+  await expect(next.getByLabel('ФИО')).toHaveValue('');
+  await next.getByRole('combobox', { name: 'Тип' }).selectOption('company');
+  await next.getByLabel('ОГРН').fill('1234567890123');
+  await expect(next.getByText('ОГРН уже зарегистрирован.', { exact: false })).toBeVisible();
+  await next.getByLabel('ОГРН').fill('1234567890124');
+  await expect(next.locator('.identifier-warning')).toHaveCount(0);
+});
+
+test('Черновик дела восстанавливает выбранного клиента и сбрасывается', async ({ page: p }) => {
+  await login(p);
+  await p.goto('/cases');
+  await button(p, 'Новое дело').click();
+  await pick(p, 'Клиент', 'СтройИнвест');
+  await p.getByLabel('Описание дела').fill('Незавершённое дело');
+  await p.reload();
+  await button(p, 'Новое дело').click();
+  const client = p.getByRole('searchbox', { name: 'Клиент' });
+  await expect(client).toHaveValue(/СтройИнвест/);
+  await expect(p.getByLabel('Описание дела')).toHaveValue('Незавершённое дело');
+  p.once('dialog', d => d.accept());
+  await button(p, 'Сбросить черновик').click();
+  await expect(client).toHaveValue('');
+  await expect(p.getByLabel('Описание дела')).toHaveValue('');
+});
+
+test('Предупреждение, продление и повторный вход после истечения сеанса', async ({ page: p }) => {
+  await p.clock.install();
+  await p.route('**/api/auth/login', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), sessionSeconds: 7200 } });
+  });
+  await login(p);
+  await p.clock.fastForward(114 * 60000);
+  await expect(button(p, 'Продлить сеанс')).toHaveCount(0);
+  await p.clock.fastForward(60001);
+  await button(p, 'Продлить сеанс').click();
+  await expect(p.getByRole('dialog')).toHaveCount(0);
+  await p.clock.fastForward(6 * 60000);
+  await expect(p.getByText('Обзор практики')).toBeVisible();
+  await p.route('**/api/workspace', route => route.fulfill({ status: 401, json: { message: 'Войдите в систему' } }));
+  await p.clock.fastForward(115 * 60000);
+  await expect(p.getByRole('dialog')).toContainText('Сеанс завершён');
+  await button(p, 'Войти снова').click();
+  await expect(p.getByLabel('Логин')).toBeVisible();
+  await expect(p.getByRole('dialog')).toHaveCount(0);
 });

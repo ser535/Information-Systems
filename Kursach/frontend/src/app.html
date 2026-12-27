@@ -26,8 +26,8 @@
     </nav>
     <div class="profile">
       {{ w.me.name }}
-      <small>{{ w.me.admin ? 'Администратор' : 'Менеджер' }}</small>
-      <small>{{ w.me.login }}</small>
+      <small>Роль: {{ w.me.admin ? 'Администратор' : 'Менеджер' }}</small>
+      <small>Логин: {{ w.me.login }}</small>
     </div>
   </aside>
   <main>
@@ -38,7 +38,10 @@
       </div>
       <div class="header-actions">
         @if (w.live) {
-          <span class="state">{{ s.connected() ? 'Подключено' : 'Восстанавливаем связь…' }}</span>
+          @let connection = s.connected() ? 'Подключено' : 'Восстанавливаем связь…';
+          <span class="state" role="status" [class.connected]="s.connected()" [title]="connection">
+            <span>{{ connection }}</span>
+          </span>
         }
         @if (w.license.valid) {
           <lf-profile />
@@ -73,10 +76,27 @@
       <router-outlet />
     }
   </main>
+  @if (s.expiring()) {
+    <lf-modal heading="Сеанс скоро завершится" (dismiss)="s.expiring.set(false)">
+      <p>Чтобы продолжить работу без повторного входа, продлите сеанс.</p>
+      <div class="dialog-actions">
+        <button class="secondary" (click)="s.expiring.set(false)">Позже</button>
+        <button class="primary" [disabled]="s.busy()" (click)="s.request('workspace')">Продлить сеанс</button>
+      </div>
+    </lf-modal>
+  }
   @if (s.adding(); as request) {
     <lf-people [inline]="request" />
   }
 } @else {
+  @if (s.expired()) {
+    <lf-modal heading="Сеанс завершён" (dismiss)="s.expired.set(false)">
+      <p>Чтобы продолжить работу, войдите в систему ещё раз.</p>
+      <div class="dialog-actions">
+        <button class="primary" (click)="s.expired.set(false)">Войти снова</button>
+      </div>
+    </lf-modal>
+  }
   <section class="login">
     <div class="brand">
       <span>LF</span>
@@ -93,7 +113,9 @@
       </label>
       <label>
         Пароль
-        <input type="password" autocomplete="current-password" formControlName="password" />
+        <lf-secret #secret2751>
+<input [type]="secret2751.visible() ? 'text' : 'password'" autocomplete="current-password" formControlName="password" />
+</lf-secret>
       </label>
       @if (s.error()) {
         <p class="notice" role="alert">{{ s.error() }}</p>

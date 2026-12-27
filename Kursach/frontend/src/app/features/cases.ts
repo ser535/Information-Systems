@@ -1,3 +1,5 @@
+import { Draft, DraftBar } from '../shared/draft';
+import { Sorting, SortHeader } from '../shared/controls';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +9,7 @@ import { Store } from '../core/store';
 import { Modal, Picker } from '../shared/ui';
 @Component({
   selector: 'lf-case-form',
-  imports: [FormsModule, Modal, Picker, RouterLink],
+  imports: [DraftBar, FormsModule, Modal, Picker, RouterLink],
   templateUrl: './caseform.html',
 })
 export class CaseForm {
@@ -20,7 +22,14 @@ export class CaseForm {
   opponent = 0;
   description = '';
   confirm = false;
-  base?: Matter;
+  base?: Pick<Matter, 'client' | 'opponent' | 'description' | 'version' | 'status'>;
+  local!: Draft<ReturnType<CaseForm['snapshot']>>;
+  snapshot() {
+    const m = this.base;
+    return { client: this.client, opponent: this.opponent, description: this.description,
+      base: m && { client: m.client, opponent: m.opponent, description: m.description,
+        version: m.version, status: m.status } };
+  }
   get stale() {
     return this.base?.version !== this.matter()?.version;
   }
@@ -54,6 +63,13 @@ export class CaseForm {
       this.opponent = m.opponent;
       this.description = m.description;
     }
+    this.local = new Draft(this.s, 'case:' + (m?.id || 'new'), () => this.snapshot(), data => {
+      this.client = data.client;
+      this.opponent = data.opponent;
+      this.description = data.description;
+      this.base = data.base;
+      this.reset();
+    });
   }
   get related(): Matter[] {
     if (
@@ -90,14 +106,21 @@ export class CaseForm {
       confirmNew: this.confirm,
     });
     if (w) {
+      this.local.finish();
       const id = this.matter()?.id ?? w.createdCaseId ?? w.cases.at(-1)!.id;
       this.close();
       await this.router.navigate(['/cases', id]);
     }
   }
 }
-@Component({ imports: [RouterLink, FormsModule, DatePipe, CaseForm], templateUrl: './cases.html' })
+@Component({ imports: [SortHeader, RouterLink, FormsModule, DatePipe, CaseForm], templateUrl: './cases.html' })
 export class Cases {
+  sort = new Sorting<import("../core/model").Matter>([
+    m => m.id,
+    m => m.description,
+    m => this.statuses[m.status],
+    m => m.updated
+  ]);
   s = inject(Store);
   route = inject(ActivatedRoute);
   router = inject(Router);

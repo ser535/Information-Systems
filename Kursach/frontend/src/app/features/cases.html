@@ -39,14 +39,14 @@
         <table>
           <thead>
             <tr>
-              <th>№</th>
-              <th>Описание</th>
-              <th>Статус</th>
-              <th>Обновлено</th>
+              <th [lfSort]="sort" [index]="0">№</th>
+              <th [lfSort]="sort" [index]="1">Описание</th>
+              <th [lfSort]="sort" [index]="2">Статус</th>
+              <th [lfSort]="sort" [index]="3">Обновлено</th>
             </tr>
           </thead>
           <tbody>
-            @for (m of filtered; track m.id) {
+            @for (m of sort.rows(filtered); track m.id) {
               <tr class="clickable" (click)="go(m)">
                 <td data-label="№" class="muted">{{ m.id }}</td>
                 <td>

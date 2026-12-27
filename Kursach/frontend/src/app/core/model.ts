@@ -134,6 +134,7 @@ export interface Workspace {
   cursor?: string;
   registryConfigured?: boolean;
   live?: boolean;
+  sessionSeconds?: number;
   programs: import('./program.ts').Entry[];
   custom: boolean;
   savedProgramId?: number;

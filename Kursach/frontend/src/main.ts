@@ -1,3 +1,5 @@
+import { Modal } from './app/shared/ui';
+import { Secret } from './app/shared/controls';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { Component, inject, signal, provideAppInitializer } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
@@ -18,7 +20,7 @@ import { Profile } from './app/features/profile';
 import { Admin } from './app/features/admin';
 @Component({
   selector: 'lf-root',
-  imports: [ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, Admin, Profile, People],
+  imports: [Modal, Secret, ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, Admin, Profile, People],
   templateUrl: './app.html',
 })
 class App {
@@ -43,6 +45,7 @@ class App {
     if (this.form.valid && (await this.s.request('auth/login', this.form.value))) this.form.reset();
   }
   async logout() {
+    if (!window.confirm('Выйти из учётной записи?')) return;
     await this.s.request('auth/logout');
     if (!this.s.state()) {
       this.form.reset();

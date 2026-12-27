@@ -51,6 +51,49 @@ export class Store {
   private socket?: WebSocket;
   private pending = false;
 
+  expired = signal(false);
+  expiring = signal(false);
+  private warningTimer?: number;
+  private expiryTimer?: number;
+  private timeout = 0;
+
+  private stopTimers() {
+    window.clearTimeout(this.warningTimer);
+    window.clearTimeout(this.expiryTimer);
+    this.expiring.set(false);
+  }
+
+  activity(seconds?: number) {
+    if (!this.state()) return;
+    if (seconds !== undefined) this.timeout = seconds * 1000;
+    this.stopTimers();
+    if (this.timeout <= 0) return;
+    this.warningTimer = window.setTimeout(() => this.expiring.set(true),
+      this.timeout - Math.min(300_000, this.timeout / 2));
+    // Another tab may have extended the same server session.
+    this.expiryTimer = window.setTimeout(() => this.verifySession(), this.timeout + 1000);
+  }
+
+  private async verifySession() {
+    if (!this.state()) return;
+    if (this.busy()) {
+      this.expiryTimer = window.setTimeout(() => this.verifySession(), 1000);
+      return;
+    }
+    const current = this.expiryTimer;
+    const result = await this.request('workspace', {}, true);
+    if (!result && current === this.expiryTimer) this.expire();
+  }
+
+  expire() {
+    if (!this.state()) return;
+    this.disconnect();
+    this.clear();
+    this.adding.set(null);
+    this.state.set(null);
+    this.expired.set(true);
+  }
+
   private retry = 500;
   private refresh() {
     if (!this.state()?.live) return;
@@ -128,10 +171,7 @@ export class Store {
       this.socket = undefined;
       this.connected.set(false);
       if (event.code === 4001) {
-        this.disconnect();
-        this.state.set(null);
-        this.adding.set(null);
-        this.error.set('Сеанс завершён. Войдите снова.');
+        this.expire();
         return;
       }
       if (this.state()?.live)
@@ -142,6 +182,8 @@ export class Store {
     };
   }
   private disconnect() {
+    this.stopTimers();
+    this.timeout = 0;
     this.socket?.close();
     this.socket = undefined;
     this.connected.set(false);
@@ -173,7 +215,9 @@ export class Store {
         this.state.set(null);
         return;
       }
+      if (this.expired() && path !== 'auth/login') return;
       const next = this.apply(w);
+      this.activity(w.sessionSeconds);
       this.connect();
       if (w.signed === false)
         this.error.set('Договор не подписан. При повторной проверке обнаружен конфликт.');
@@ -190,10 +234,9 @@ export class Store {
       const err = e as HttpErrorResponse;
       if (path !== 'workspace' && err.status === 409 && !err.error?.details && this.state()?.live)
         this.pending = true;
-      if (err.status === 401) {
-        this.disconnect();
-        this.adding.set(null);
-        this.state.set(null);
+      if (err.status === 401 && this.state()) {
+        this.expire();
+        return;
       }
       if (err.status === 409 && Array.isArray(err.error?.details)) {
         if (path === 'persons') this.matches.set(err.error.details);
