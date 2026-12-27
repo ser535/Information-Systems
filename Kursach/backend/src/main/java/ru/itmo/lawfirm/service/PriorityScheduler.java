@@ -4,6 +4,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@org.springframework.context.annotation.Profile("legacy")
 public class PriorityScheduler {
     private final WorkflowService workflow;
 

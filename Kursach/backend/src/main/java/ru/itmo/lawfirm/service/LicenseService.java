@@ -47,7 +47,7 @@ public class LicenseService {
             throw ApiException.bad("Invalid activation key");
         String token = client.sync(activationKey);
         if (!verify(token, activationKey, Instant.now()))
-            throw ApiException.conflict("License token failed signature or claims validation");
+            throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,"Некорректный ответ сервера лицензий");
         LicenseActivation l = licenses.findByActivationKey(activationKey).orElseGet(LicenseActivation::new);
         l.activationKey = activationKey;
         l.jwtToken = token;
@@ -66,9 +66,8 @@ public class LicenseService {
     @Transactional(readOnly = true)
     public Status status() {
         Instant now = Instant.now();
-        var latest = licenses.findAll().stream().filter(l -> l.lastSuccessfulSync != null && !l.lastSuccessfulSync.isAfter(now))
-                .filter(l -> !l.lastSuccessfulSync.plus(Duration.ofHours(72)).isBefore(now))
-                .filter(l -> verify(l.jwtToken, l.activationKey, now)).max(java.util.Comparator.comparing(l -> l.lastSuccessfulSync));
+        var latest = licenses.findByLastSuccessfulSyncBetweenOrderByLastSuccessfulSyncDesc(now.minus(Duration.ofHours(72)),now).stream()
+                .filter(l -> verify(l.jwtToken,l.activationKey,now)).findFirst();
         return new Status(required, latest.isPresent(), latest.map(l -> l.lastSuccessfulSync).orElse(null));
     }
 

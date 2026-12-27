@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: lawfirm_db
       POSTGRES_USER: lawfirm
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-lawfirm-local}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     ports: [ '127.0.0.1:5432:5432' ]
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -17,21 +17,26 @@ services:
       - ./db/trigger_status_dates.sql:/docker-entrypoint-initdb.d/07-dates.sql:ro
       - ./db/trigger_protect_closed_case_parties.sql:/docker-entrypoint-initdb.d/08-protect.sql:ro
       - ./db/trigger_prevent_client_delete.sql:/docker-entrypoint-initdb.d/09-delete.sql:ro
-      - ./db/seed_data.sql:/docker-entrypoint-initdb.d/10-seed.sql:ro
+      - ./db/initial_data.sql:/docker-entrypoint-initdb.d/10-seed.sql:ro
+      - ./db/V2__workspace.sql:/docker-entrypoint-initdb.d/11-workspace.sql:ro
     healthcheck:
-      test: [ 'CMD-SHELL', 'pg_isready -h 127.0.0.1 -U lawfirm -d lawfirm_db && PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U lawfirm -d lawfirm_db -tAc "SELECT 1 FROM users LIMIT 1" | grep -q "1"' ]
+      test: [ 'CMD-SHELL', 'pg_isready -h 127.0.0.1 -U lawfirm -d lawfirm_db && PGPASSWORD="$${POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U lawfirm -d lawfirm_db -tAc "SELECT 1 FROM roles WHERE EXISTS (SELECT 1 FROM information_schema.views WHERE table_schema=''public'' AND table_name=''staff'') LIMIT 1" | grep -q "1"' ]
       interval: 5s
       timeout: 5s
       retries: 20
   app:
-    build: .
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
     environment:
       DB_URL: jdbc:postgresql://db:5432/lawfirm_db
       DB_USER: lawfirm
-      DB_PASSWORD: ${DB_PASSWORD:-lawfirm-local}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       AFFILIATION_URL: ${AFFILIATION_URL:-}
       AFFILIATION_TOKEN: ${AFFILIATION_TOKEN:-}
-      DEMO_SEED_PASSWORDS: ${DEMO_SEED_PASSWORDS:-true}
+      LEXFLOW_ADMIN_LOGIN: ${LEXFLOW_ADMIN_LOGIN:-}
+      LEXFLOW_ADMIN_PASSWORD: ${LEXFLOW_ADMIN_PASSWORD:-}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
       SETTINGS_KEY: ${SETTINGS_KEY:-}
       LICENSE_REQUIRED: ${LICENSE_REQUIRED:-false}
       LICENSE_URL: ${LICENSE_URL:-}

@@ -11,6 +11,7 @@ import ru.itmo.lawfirm.service.*;
 
 @RestController
 @RequestMapping("/api/persons")
+@org.springframework.context.annotation.Profile("legacy")
 public class PersonController {
     private final PersonService persons;
     private final AccountService accounts;

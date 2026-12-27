@@ -1,11 +1,9 @@
 package ru.itmo.lawfirm.service;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.*;
 
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +20,14 @@ public class AccountService implements UserDetailsService {
     private final UserRoleRepository links;
     private final PasswordEncoder encoder;
     private final EntityManager em;
-    private final boolean demoPasswords;
 
     public AccountService(UserRepository users, RoleRepository roles, UserRoleRepository links, PasswordEncoder encoder,
-                          EntityManager em, @Value("${lawfirm.demo-seed-passwords}") boolean demoPasswords) {
+                          EntityManager em) {
         this.users = users;
         this.roles = roles;
         this.links = links;
         this.encoder = encoder;
         this.em = em;
-        this.demoPasswords = demoPasswords;
     }
 
     public record AccountView(ru.itmo.lawfirm.model.User user, List<String> roles) {
@@ -99,21 +95,6 @@ public class AccountService implements UserDetailsService {
         }
         em.flush();
         return new AccountView(u, roleNames(id));
-    }
-
-    @Transactional
-    public void upgradeDemoPasswords() {
-        if (!demoPasswords) return;
-        Map<String, String> demo = Map.of("admin@lawfirm.ru", "admin123", "manager1@lawfirm.ru", "manager123", "manager2@lawfirm.ru", "manager123");
-        for (var e : demo.entrySet())
-            users.findByEmail(e.getKey()).ifPresent(u -> {
-                try {
-                    byte[] original = MessageDigest.getInstance("SHA-256").digest(e.getValue().getBytes(StandardCharsets.UTF_8));
-                    if (MessageDigest.isEqual(original, u.passwordHash)) u.passwordHash = hash(e.getValue());
-                } catch (java.security.NoSuchAlgorithmException ex) {
-                    throw new IllegalStateException(ex);
-                }
-            });
     }
 
     private byte[] hash(String password) {

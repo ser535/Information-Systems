@@ -31,6 +31,8 @@ public class AffiliationClient {
         this.json = json;
     }
 
+    public boolean configured(){ return !url.isBlank(); }
+
     public Decision check(Company opponent, List<Company> clients) {
         if (opponent == null || clients.isEmpty())
             return new Decision("ok", "No corporate affiliation candidates in the configured scope");

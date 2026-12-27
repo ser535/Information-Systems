@@ -1,0 +1,104 @@
+@if (home) {
+  <div class="grid kpis">
+    @for (k of kpis; track k.label) {
+      <a class="card" routerLink="/cases" [queryParams]="{ status: k.filter }">
+        <p class="muted">{{ k.label }}</p>
+        <div class="metric">{{ k.value }}</div>
+      </a>
+    }
+  </div>
+}
+<div [class]="home ? 'grid split' : ''">
+  <section>
+    @if (!home) {
+      <div class="toolbar">
+        <input
+          type="search"
+          aria-label="Поиск дел"
+          placeholder="Описание, номер или сторона дела"
+          [(ngModel)]="query"
+        />
+        <select aria-label="Статус дела" [(ngModel)]="filter">
+          <option value="">Все статусы</option>
+          @for (st of keys; track st) {
+            <option [value]="st">{{ statuses[st] }}</option>
+          }
+          <option value="blocked">Конфликт</option>
+        </select>
+        <button class="primary" (click)="create()">Новое дело</button>
+      </div>
+    }
+    <div class="card">
+      @if (home) {
+        <div class="detail-head">
+          <h2>Последние дела</h2>
+          <a routerLink="/cases">Все дела</a>
+        </div>
+      }
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Описание</th>
+              <th>Статус</th>
+              <th>Обновлено</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of filtered; track m.id) {
+              <tr class="clickable" (click)="go(m)">
+                <td data-label="№" class="muted">{{ m.id }}</td>
+                <td>
+                  <a [routerLink]="['/cases', m.id]" (click)="$event.stopPropagation()">
+                    {{ m.description }}
+                  </a>
+                  <small>{{ s.name(m.client) }} — {{ s.name(m.opponent) }}</small>
+                </td>
+                <td>
+                  <span [class]="'badge ' + m.status">{{ statuses[m.status] }}</span>
+                  @if (m.checks[0]?.result === 'blocked') {
+                    <small class="red">Конфликт</small>
+                  }
+                </td>
+                <td data-label="Обновлено" class="muted">{{ m.updated | date: 'dd.MM.yyyy' }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="empty" colspan="4">Дел не найдено</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  @if (home) {
+    <aside>
+      <div class="card">
+        <h2>Новое обращение</h2>
+        <p class="muted">
+          Выберите клиента и оппонента. Если дело уже есть, добавьте к нему предложение агента.
+        </p>
+        <div class="action-row">
+          <button class="primary" (click)="create()">Новое дело</button>
+          <a class="secondary" routerLink="/persons">Участники</a>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Срок приоритета агента</h2>
+        @for (item of deadlines; track item.id) {
+          <a [routerLink]="['/cases', item.id]" class="line">
+            {{ item.description }}
+            <small>
+              {{ s.name(item.offer.agent) }} · до {{ item.offer.expires | date: 'dd.MM.yyyy' }}
+            </small>
+          </a>
+        } @empty {
+          <p class="muted">Нет действующих приоритетов</p>
+        }
+      </div>
+    </aside>
+  }
+</div>
+@if (editing()) {
+  <lf-case-form (dismiss)="editing.set(false)" />
+}

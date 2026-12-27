@@ -1,0 +1,503 @@
+{
+  "case.age_days": {
+    "label": "Возраст дела",
+    "scope": "case",
+    "unit": "дн.",
+    "key": "caseAge",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "client.name": {
+    "label": "Имя или название клиента",
+    "scope": "case",
+    "key": "clientName",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "opponent.name": {
+    "label": "Имя или название оппонента",
+    "scope": "case",
+    "key": "opponentName",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "agent.name": {
+    "label": "Имя или название агента",
+    "scope": "offers",
+    "key": "agentName",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "client.inn": {
+    "label": "ИНН клиента",
+    "scope": "case",
+    "key": "clientInn",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "opponent.inn": {
+    "label": "ИНН оппонента",
+    "scope": "case",
+    "key": "opponentInn",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "agent.inn": {
+    "label": "ИНН агента",
+    "scope": "offers",
+    "key": "agentInn",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "agent.has_contact": {
+    "label": "Есть контакт агента",
+    "scope": "offers",
+    "choices": {
+      "yes": "Да",
+      "no": "Нет"
+    },
+    "key": "agentContact",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "opponent.has_contact": {
+    "label": "Есть контакт оппонента",
+    "scope": "case",
+    "choices": {
+      "yes": "Да",
+      "no": "Нет"
+    },
+    "key": "opponentContact",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "check.age_days": {
+    "label": "Давность проверки",
+    "scope": "checks",
+    "unit": "дн.",
+    "key": "checkAge",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "check.author_name": {
+    "label": "Проверяющий",
+    "scope": "checks",
+    "key": "author",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "cases.client_id": {
+    "label": "Клиент",
+    "role": "client",
+    "scope": "case",
+    "key": "client",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "cases.opponent_id": {
+    "label": "Оппонент",
+    "role": "opponent",
+    "scope": "case",
+    "key": "opponent",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "cases.description": {
+    "label": "Описание дела",
+    "scope": "case",
+    "key": "description",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "cases.status": {
+    "label": "Статус дела",
+    "scope": "case",
+    "choices": {
+      "new": "Новое",
+      "waiting": "Ожидает договора",
+      "checking": "На проверке",
+      "active": "В работе",
+      "closed": "Закрыто",
+      "cancelled": "Отменено"
+    },
+    "key": "status",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "client.person_kind": {
+    "label": "Тип клиента",
+    "scope": "case",
+    "choices": {
+      "person": "Физическое лицо",
+      "company": "Юридическое лицо"
+    },
+    "key": "clientKind",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "opponent.person_kind": {
+    "label": "Тип оппонента",
+    "scope": "case",
+    "choices": {
+      "person": "Физическое лицо",
+      "company": "Юридическое лицо"
+    },
+    "key": "opponentKind",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "agent.person_kind": {
+    "label": "Тип агента",
+    "scope": "offers",
+    "choices": {
+      "person": "Физическое лицо",
+      "company": "Юридическое лицо"
+    },
+    "key": "agentKind",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "client.has_contact": {
+    "label": "Есть контакт клиента",
+    "scope": "case",
+    "choices": {
+      "yes": "Да",
+      "no": "Нет"
+    },
+    "key": "clientContact",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "latest_check.result": {
+    "label": "Последняя проверка",
+    "scope": "case",
+    "choices": {
+      "ok": "Конфликта нет",
+      "warning": "Ручная проверка",
+      "blocked": "Конфликт",
+      "none": "Не проверено"
+    },
+    "key": "result",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "case.lead_count": {
+    "label": "Число предложений",
+    "scope": "case",
+    "unit": "шт.",
+    "key": "offerCount",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "case.check_count": {
+    "label": "Число проверок",
+    "scope": "case",
+    "unit": "шт.",
+    "key": "checkCount",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "leads.status": {
+    "label": "Статус предложения",
+    "scope": "offers",
+    "choices": {
+      "new": "Новое",
+      "checking": "На проверке",
+      "waiting": "В очереди",
+      "active": "С приоритетом",
+      "expired": "Срок истёк",
+      "cancelled": "Отменено",
+      "closed": "Закрыто"
+    },
+    "key": "offerState",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "leads.agent_id": {
+    "label": "Агент",
+    "scope": "offers",
+    "role": "agent",
+    "key": "agent",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "leads.amount": {
+    "label": "Сумма договора",
+    "scope": "offers",
+    "unit": "₽",
+    "key": "amount",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "leads.commission": {
+    "label": "Комиссия",
+    "scope": "offers",
+    "unit": "₽",
+    "key": "commission",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "agents.commission_default": {
+    "label": "Ставка агента",
+    "scope": "offers",
+    "unit": "%",
+    "key": "rate",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "lead.net_profit": {
+    "label": "Чистая прибыль",
+    "scope": "offers",
+    "unit": "₽",
+    "key": "profit",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "lead.margin_percent": {
+    "label": "Маржа",
+    "scope": "offers",
+    "unit": "%",
+    "key": "margin",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "lead.commission_percent": {
+    "label": "Доля комиссии",
+    "scope": "offers",
+    "unit": "%",
+    "key": "percent",
+    "ops": [
+      "eq",
+      "ne",
+      "gt",
+      "ge",
+      "lt",
+      "le"
+    ]
+  },
+  "conflict_checks.result": {
+    "label": "Результат проверки",
+    "scope": "checks",
+    "choices": {
+      "ok": "Конфликта нет",
+      "blocked": "Конфликт",
+      "warning": "Ручная проверка"
+    },
+    "key": "verdict",
+    "ops": [
+      "eq",
+      "ne"
+    ]
+  },
+  "conflict_checks.reason": {
+    "label": "Обоснование проверки",
+    "scope": "checks",
+    "key": "reason",
+    "ops": [
+      "has",
+      "lacks",
+      "eq",
+      "ne"
+    ]
+  },
+  "case.deny_parties": {
+    "label": "Запретить смену сторон",
+    "initial": "Состав участников согласован",
+    "key": "lockParties",
+    "action": true
+  },
+  "case.deny_cancel": {
+    "label": "Запретить отмену дела",
+    "initial": "Для отмены требуется согласование",
+    "key": "lockCancel",
+    "action": true
+  },
+  "case.deny_new_lead": {
+    "label": "Запретить новые предложения",
+    "initial": "Приём предложений завершён",
+    "key": "lockNew",
+    "action": true
+  },
+  "offer.deny_finance": {
+    "label": "Запретить изменение условий",
+    "initial": "Финансовые условия зафиксированы",
+    "key": "lockPrice",
+    "action": true
+  },
+  "offer.min_amount": {
+    "min": 0,
+    "max": 999999999999.99,
+    "label": "Минимальная сумма",
+    "unit": "₽",
+    "initial": 50000,
+    "key": "minAmount",
+    "action": true
+  },
+  "commission.max_percent": {
+    "min": 0,
+    "max": 100,
+    "label": "Лимит комиссии агента",
+    "unit": "%",
+    "initial": 15,
+    "key": "max",
+    "action": true
+  },
+  "priority.days": {
+    "min": 1,
+    "max": 3650,
+    "label": "Срок приоритета агента",
+    "unit": "дн.",
+    "initial": 60,
+    "key": "days",
+    "action": true
+  },
+  "conflict.archive_years": {
+    "min": 0,
+    "max": 100,
+    "label": "Глубина архива",
+    "unit": "лет",
+    "initial": 10,
+    "key": "years",
+    "action": true
+  },
+  "offer.min_net_profit": {
+    "min": 0,
+    "max": 999999999999.99,
+    "label": "Минимальная прибыль",
+    "unit": "₽",
+    "initial": 10000,
+    "key": "floor",
+    "action": true
+  },
+  "offer.min_margin_percent": {
+    "min": 0,
+    "max": 100,
+    "label": "Минимальная маржа",
+    "unit": "%",
+    "initial": 80,
+    "key": "minMargin",
+    "action": true
+  },
+  "contract.deny_reason": {
+    "label": "Запретить подписание",
+    "initial": "Требуется согласование руководителя",
+    "key": "deny",
+    "action": true
+  },
+  "ui.manager_note": {
+    "label": "Сообщение менеджеру",
+    "initial": "Проверьте условия сделки",
+    "key": "note",
+    "action": true
+  }
+}

@@ -9,6 +9,7 @@ import ru.itmo.lawfirm.service.*;
 
 @RestController
 @RequestMapping("/api/leads")
+@org.springframework.context.annotation.Profile("legacy")
 public class LeadController {
     private final WorkflowService workflow;
     private final AccountService accounts;

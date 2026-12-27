@@ -1,0 +1,211 @@
+@if (!inline()) {
+  <div class="toolbar">
+    <input
+      type="search"
+      placeholder="Имя, ИНН, телефон или почта"
+      aria-label="Поиск участников"
+      [(ngModel)]="q"
+    />
+    <select aria-label="Роль" [(ngModel)]="role">
+      <option value="">Все роли</option>
+      @for (r of keys; track r) {
+        <option [value]="r">{{ roles[r] }}</option>
+      }
+    </select>
+    <button class="primary" (click)="edit()">Добавить участника</button>
+  </div>
+  <div class="card table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Участник</th>
+          <th>Контакты</th>
+          <th>Роли</th>
+          <th>Комиссия</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of list; track p.id) {
+          <tr class="clickable" (click)="edit(p)">
+            <td>
+              <button class="link">{{ p.name }}</button>
+              <small>
+                {{ kinds[p.kind] }}
+                {{ p.inn ? '· ИНН ' + p.inn : '' }}
+              </small>
+            </td>
+            <td>
+              {{ p.phone || '—' }}
+              <small>{{ p.email }}</small>
+            </td>
+            <td>
+              @for (r of p.roles; track r) {
+                <span class="role">{{ roles[r] }}</span>
+              }
+            </td>
+            <td data-label="Комиссия">{{ p.percent != null ? p.percent + ' %' : '—' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="empty">Участники не найдены</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+@if (draft(); as p) {
+  <lf-modal [heading]="heading" (dismiss)="close()">
+    <form #f="ngForm" (ngSubmit)="save(p)" (input)="reset()">
+      @if (newer; as latest) {
+        <div class="notice" role="alert">
+          Карточка уже изменена. Ваши правки ещё не отправлены.
+          <button class="link" type="button" (click)="edit(latest)">Загрузить новую версию</button>
+        </div>
+      }
+      @if (!p.id) {
+        <label>
+          Тип
+          <select name="kind" [(ngModel)]="p.kind" (ngModelChange)="reset()">
+            <option value="person">{{ kinds.person }}</option>
+            <option value="company">{{ kinds.company }}</option>
+          </select>
+        </label>
+      }
+      <label>
+        {{ p.kind === 'person' ? 'ФИО' : 'Наименование' }} *
+        <input name="name" [(ngModel)]="p.name" required maxlength="512" />
+      </label>
+      <label>
+        ИНН
+        <input
+          name="inn"
+          [(ngModel)]="p.inn"
+          [pattern]="p.kind === 'company' ? '[0-9]{10}' : '[0-9]{12}'"
+          inputmode="numeric"
+          [placeholder]="p.kind === 'company' ? '10 цифр' : '12 цифр'"
+        />
+      </label>
+      @if (f.controls['inn']?.invalid) {
+        <small class="red">ИНН должен содержать {{ p.kind === 'company' ? 10 : 12 }} цифр.</small>
+      }
+      @if (p.kind === 'company') {
+        <label>
+          Краткое название
+          <input name="short" [(ngModel)]="p.shortName" />
+        </label>
+        <div class="two">
+          <label>
+            ОГРН
+            <input name="ogrn" [(ngModel)]="p.ogrn" pattern="[0-9]{13}" inputmode="numeric" />
+          </label>
+        </div>
+        @if (f.controls['ogrn']?.invalid) {
+          <small class="red">ОГРН — 13 цифр.</small>
+        }
+      } @else {
+        <label>
+          Дата рождения
+          <input type="date" name="birth" [(ngModel)]="p.birth" [max]="today" />
+        </label>
+        @if (p.birth > today) {
+          <small class="red">Дата рождения должна быть не позднее сегодняшней.</small>
+        }
+      }
+      <div class="two">
+        <label>
+          Телефон
+          <input type="tel" name="phone" [(ngModel)]="p.phone" pattern="[+0-9 ()-]{5,32}" />
+        </label>
+        <label>
+          Электронная почта
+          <input type="email" name="email" email [(ngModel)]="p.email" />
+        </label>
+      </div>
+      @if (f.controls['email']?.invalid || f.controls['phone']?.invalid) {
+        <small class="red">Проверьте телефон и формат почты.</small>
+      }
+      <label>
+        Адрес
+        <input name="address" [(ngModel)]="p.address" />
+      </label>
+      <h3>Роли *</h3>
+      <div class="checks">
+        @for (r of keys; track r) {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="p.roles.includes(r)"
+              [disabled]="original.includes(r) || inline()?.role === r"
+              (change)="toggle(p, r)"
+            />
+            {{ roles[r] }}
+          </label>
+        }
+      </div>
+      @if (p.roles.includes('agent')) {
+        <label>
+          Комиссия по умолчанию, %
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            max="100"
+            required
+            name="percent"
+            [(ngModel)]="p.percent"
+          />
+        </label>
+      }
+      @if (s.matches().length) {
+        <h3>Возможные совпадения</h3>
+        @for (x of s.matches(); track x.id) {
+          <button class="lead block" type="button" (click)="existing(x.id)">
+            {{ x.name }} · № {{ x.id }}
+            <small>
+              {{ x.reason }} · Сходство {{ x.score }}% ·
+              {{ inline() ? 'Выбрать запись' : 'Открыть карточку' }}
+            </small>
+          </button>
+        }
+        @if (!hard) {
+          <label class="check">
+            <input
+              type="checkbox"
+              name="confirm"
+              [(ngModel)]="confirmed"
+              (input)="$event.stopPropagation()"
+            />
+            Сохранить несмотря на совпадения
+          </label>
+        }
+      }
+      @if (p.id && !inline()) {
+        <h3>Дела и предложения</h3>
+        @for (m of related(p); track m.id) {
+          <a class="block line" [routerLink]="['/cases', m.id]">
+            № {{ m.id }} · {{ m.description }}
+            <small>{{ relation(m, p) }}</small>
+          </a>
+        } @empty {
+          <p class="muted">Нет связанных дел</p>
+        }
+      }
+      <div class="dialog-actions">
+        <button class="secondary" type="button" (click)="close()">Отмена</button>
+        <button
+          class="primary"
+          [disabled]="
+            s.busy() ||
+            !!newer ||
+            f.invalid ||
+            !p.name.trim() ||
+            !p.roles.length ||
+            (p.kind === 'person' && p.birth > today) ||
+            (s.matches().length && !confirmed)
+          "
+        >
+          Сохранить
+        </button>
+      </div>
+    </form>
+  </lf-modal>
+}

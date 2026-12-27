@@ -1,0 +1,68 @@
+<button type="button" class="secondary" (click)="open()">Профиль</button>
+@if (visible()) {
+  <lf-modal heading="Мой профиль" (dismiss)="close()">
+    <p>{{ s.data().me.name }} · {{ s.data().me.admin ? 'Администратор' : 'Менеджер' }}</p>
+    <form #f="ngForm" (ngSubmit)="save()">
+      <label>
+        Логин
+        <input
+          name="login"
+          required
+          maxlength="48"
+          autocomplete="username"
+          autocapitalize="none"
+          [(ngModel)]="login"
+        />
+      </label>
+      <label>
+        Текущий пароль
+        <input
+          name="current"
+          type="password"
+          required
+          autocomplete="current-password"
+          [(ngModel)]="current"
+        />
+      </label>
+      <p class="muted">Чтобы изменить только логин, оставьте новый пароль пустым.</p>
+      <label>
+        Новый пароль
+        <input
+          name="next"
+          type="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="72"
+          placeholder="От 8 символов"
+          [(ngModel)]="next"
+        />
+      </label>
+      @if (next || repeat) {
+        <label>
+          Повторите новый пароль
+          <input
+            type="password"
+            name="repeat"
+            autocomplete="new-password"
+            required
+            [(ngModel)]="repeat"
+          />
+        </label>
+        @if (next.length < 8) {
+          <small class="red">Минимум 8 символов</small>
+        } @else if (repeat && next !== repeat) {
+          <small class="red">Пароли не совпадают</small>
+        }
+      }
+      <div class="dialog-actions">
+        <button type="button" class="secondary" (click)="close()">Отмена</button>
+        <button
+          class="primary"
+          [disabled]="s.busy() || f.invalid || !login.trim() || unchanged || next !== repeat"
+        >
+          Сохранить
+        </button>
+      </div>
+    </form>
+  </lf-modal>
+}

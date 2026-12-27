@@ -1,0 +1,234 @@
+@if (s.data(); as w) { @if (w.license.valid) {
+<div class="tabs">
+  @for (t of tabs; track t) {
+  <button [class]="tab === t ? 'primary' : 'secondary'" (click)="select(t)">{{ t }}</button>
+  }
+</div>
+} @if (tab === 'Сотрудники') {
+<section class="card">
+  <div class="detail-head">
+    <h2>Сотрудники</h2>
+    <button class="primary" (click)="editUser()">Новый сотрудник</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Сотрудник</th>
+          <th>Роль</th>
+          <th>Доступ</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of w.users; track u.id) {
+        <tr>
+          <td>
+            {{ u.name }}
+            <small>{{ u.login }}</small>
+          </td>
+          <td>{{ u.admin ? 'Администратор' : 'Менеджер' }}</td>
+          <td>
+            <span [class]="u.active ? 'badge ok' : 'badge cancelled'">
+              {{ u.active ? 'Активен' : 'Отключён' }}
+            </span>
+          </td>
+          <td>
+            @if (u.id !== w.me.id) {
+            <button class="link" (click)="editUser(u)">Изменить доступ</button>
+            } @else { Вы }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (user(); as u) {
+<lf-modal [heading]="u.id ? 'Изменить доступ' : 'Новый сотрудник'" (dismiss)="close()">
+  <form #f="ngForm" (ngSubmit)="saveUser(u)">
+    @if (!u.id) {
+    <label>
+      ФИО
+      <input name="name" required [(ngModel)]="u.name" />
+    </label>
+    <label>
+      Логин
+      <input name="login" maxlength="48" autocomplete="off" required [(ngModel)]="u.login" />
+    </label>
+    <label>
+      Пароль · от 8 символов
+      <input
+        name="password"
+        type="password"
+        autocomplete="new-password"
+        required
+        minlength="8"
+        maxlength="72"
+        [(ngModel)]="password"
+      />
+    </label>
+    } @else {
+    <p>{{ u.name }} · {{ u.login }}</p>
+    <label class="check">
+      <input name="access" type="checkbox" [(ngModel)]="u.active" />
+      Доступ разрешён
+    </label>
+    }
+    <label>
+      Роль
+      <select name="role" [(ngModel)]="u.admin">
+        <option [ngValue]="false">Менеджер</option>
+        <option [ngValue]="true">Администратор</option>
+      </select>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" (click)="close()">Отмена</button>
+      <button class="primary" [disabled]="s.busy() || f.invalid || !u.name.trim()">Сохранить</button>
+    </div>
+  </form>
+</lf-modal>
+} } @if (tab === 'Правила') {
+<lf-builder #builder />
+@if (!builder.doc) {
+<section class="card">
+  <div class="detail-head">
+    <h2>Базовые параметры</h2>
+    <button class="secondary" (click)="expire()">Обновить приоритеты</button>
+  </div>
+  @for (t of keys; track t) {
+  <div class="line">
+    <div class="detail-head">
+      <div>
+        <strong>{{ types[t] }} · {{ format(t, w.policy[t]) }}</strong>
+        <small>{{ active(t)?.name || 'Значение по умолчанию' }}</small>
+      </div>
+      <div class="action-row">
+        <button class="secondary" (click)="editRule(t)">Изменить</button>
+        @if (active(t); as r) {
+        <button class="danger" (click)="disable.set(r)">Отключить</button>
+        }
+      </div>
+    </div>
+    <p class="muted">{{ help[t] }}</p>
+  </div>
+  }
+  <details>
+    <summary>Неактивные правила</summary>
+    @for (r of w.rules; track r.id) { @if (!r.active) {
+    <div class="line">{{ r.name }} · {{ format(r.type, r.value) }}</div>
+    } }
+  </details>
+</section>
+@if (rule(); as r) {
+<lf-modal [heading]="types[r.type]" (dismiss)="close()">
+  <form #f="ngForm" (ngSubmit)="saveRule(r)">
+    <label>
+      Название
+      <input name="name" [(ngModel)]="r.name" required />
+    </label>
+    <label>
+      {{ units[r.type] }}
+      <input
+        type="number"
+        name="value"
+        [min]="r.type === 'days' ? 1 : 0"
+        [max]="r.type === 'days' ? 3650 : 100"
+        [step]="r.type === 'max' ? 0.01 : 1"
+        [(ngModel)]="r.value"
+        required
+      />
+    </label>
+    <p class="muted">{{ help[r.type] }} Новая версия заменит текущее правило.</p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" (click)="close()">Отмена</button>
+      <button class="primary" [disabled]="s.busy() || f.invalid || !r.name.trim()">Применить</button>
+    </div>
+  </form>
+</lf-modal>
+} @if (disable(); as r) {
+<lf-modal heading="Отключить правило?" (dismiss)="close()">
+  <p>Будет использовано значение по умолчанию · {{ format(r.type, defaults[r.type]) }}</p>
+  <button class="danger" [disabled]="s.busy()" (click)="saveRule(r)">Подтвердить</button>
+</lf-modal>
+} } } @if (tab === 'Интеграции') {
+<div class="grid admin-grid">
+  <section class="card">
+    <h2>Настройки LLM</h2>
+    <p class="muted">{{ w.llm?.configured ? 'Настройки сохранены.' : 'Подключение не настроено.' }}</p>
+    <form #f="ngForm" (ngSubmit)="saveLLM()">
+      @if (w.live) {
+      <p class="muted">
+        GigaChat необязателен. Для проверки отправляется короткий запрос без сведений о делах и
+        участниках.
+      </p>
+      }
+      <label>
+        Провайдер
+        <input name="provider" required [(ngModel)]="llm.provider" />
+      </label>
+      <label>
+        Адрес API
+        <input type="url" pattern="https?://.+" name="url" required [(ngModel)]="llm.url" />
+      </label>
+      <label>
+        Модель
+        <input name="model" required [(ngModel)]="llm.model" />
+      </label>
+      <label>
+        Ключ авторизации
+        <input
+          name="token"
+          type="password"
+          autocomplete="new-password"
+          [required]="!llm.configured"
+          [(ngModel)]="token"
+          [placeholder]="llm.configured ? 'Оставьте пустым, чтобы сохранить текущий' : ''"
+        />
+      </label>
+      <label class="check">
+        <input type="checkbox" name="active" [(ngModel)]="llm.active" />
+        Использовать эту конфигурацию
+      </label>
+      <button class="primary" [disabled]="s.busy() || f.invalid">Сохранить</button>
+      @if (w.live && savedGigaChat) {
+      <button type="button" class="secondary" [disabled]="s.busy()" (click)="checkLLM()">
+        Проверить подключение
+      </button>
+      }
+    </form>
+  </section>
+  <section class="card">
+    <h2>Реестр аффилированности</h2>
+    <p class="muted">
+      {{ w.registryConfigured ? 'Адрес реестра настроен.' : 'Реестр не подключён.' }} Если проверка не
+      дала однозначного результата, в карточке дела можно зафиксировать ручное решение.
+    </p>
+  </section>
+</div>
+} @if (tab === 'Лицензия') {
+<section class="card narrow">
+  <div class="detail-head">
+    <h2>Лицензия</h2>
+    <span [class]="w.license.valid ? 'badge ok' : 'badge blocked'">
+      {{ w.license.required === false ? 'Не требуется' : w.license.valid ? 'Активна' : 'Требуется
+      активация' }}
+    </span>
+  </div>
+  @if (w.license.until) {
+  <p>Срок действия до {{ w.license.until | date: 'dd.MM.yyyy' }}</p>
+  }
+  <p>Последняя синхронизация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p>
+  <p>Автономная работа · {{ w.license.offlineHours }} ч.</p>
+  <label>
+    Ключ лицензии
+    <input [(ngModel)]="key" autocomplete="off" />
+  </label>
+  <div class="action-row">
+    <button class="primary" [disabled]="s.busy() || !key.trim()" (click)="license('license')">
+      Активировать
+    </button>
+    <button class="secondary" [disabled]="s.busy()" (click)="license('sync')">Синхронизировать</button>
+  </div>
+</section>
+} }

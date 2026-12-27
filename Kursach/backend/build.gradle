@@ -20,3 +20,11 @@ dependencies {
 tasks.named('test') { useJUnitPlatform() }
 
 tasks.withType(JavaCompile).configureEach { options.compilerArgs += '-parameters' }
+
+// Pass -PangularDist=/absolute/path/to/dist/lexflow/browser for a standalone JAR.
+if (project.hasProperty('angularDist')) {
+    tasks.named('processResources') {
+        from(project.property('angularDist')) { into 'static' }
+    }
+}
+tasks.named('test') { testLogging { events 'passed', 'skipped', 'failed' } }

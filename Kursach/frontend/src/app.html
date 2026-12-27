@@ -1,0 +1,104 @@
+@if (s.state(); as w) {
+  <aside class="sidebar">
+    <div class="brand">
+      <span>LF</span>
+      <div>
+        LexFlow
+        <small>Юридическая практика</small>
+      </div>
+    </div>
+    <nav>
+      @if (w.license.valid) {
+        <a
+          routerLink="/"
+          [routerLinkActiveOptions]="{ exact: true }"
+          routerLinkActive="active"
+          class="nav"
+        >
+          Обзор
+        </a>
+        <a routerLink="/cases" routerLinkActive="active" class="nav">Дела</a>
+        <a routerLink="/persons" routerLinkActive="active" class="nav">Участники</a>
+      }
+      @if (w.me.admin) {
+        <a routerLink="/admin" routerLinkActive="active" class="nav">Администрирование</a>
+      }
+    </nav>
+    <div class="profile">
+      {{ w.me.name }}
+      <small>{{ w.me.admin ? 'Администратор' : 'Менеджер' }}</small>
+      <small>{{ w.me.login }}</small>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">{{ page() === 'admin' ? 'НАСТРОЙКИ СИСТЕМЫ' : 'РАБОЧЕЕ ПРОСТРАНСТВО' }}</p>
+        <h1>{{ w.license.valid ? titles[page()] || 'Обзор практики' : 'Активация лицензии' }}</h1>
+      </div>
+      <div class="header-actions">
+        @if (w.live) {
+          <span class="state">{{ s.connected() ? 'Подключено' : 'Восстанавливаем связь…' }}</span>
+        }
+        @if (w.license.valid) {
+          <lf-profile />
+        }
+        <button class="secondary" (click)="logout()" [disabled]="s.busy()">Выйти</button>
+      </div>
+    </header>
+    @if (s.error()) {
+      <div class="notice" role="alert">
+        {{ s.error() }}
+        <button class="link" (click)="s.clear()">Скрыть</button>
+      </div>
+    }
+    @if (s.note()) {
+      <div class="success" role="status">
+        {{ s.note() }}
+        <button class="link" (click)="s.clear()">Скрыть</button>
+      </div>
+    }
+    @if (!w.license.valid) {
+      @if (w.me.admin) {
+        <lf-admin />
+      } @else {
+        <div class="card">Лицензия недействительна. Обратитесь к администратору.</div>
+      }
+    } @else if (page() === 'admin' && !w.me.admin) {
+      <div class="card">
+        Доступ запрещён.
+        <a routerLink="/">К обзору</a>
+      </div>
+    } @else {
+      <router-outlet />
+    }
+  </main>
+  @if (s.adding(); as request) {
+    <lf-people [inline]="request" />
+  }
+} @else {
+  <section class="login">
+    <div class="brand">
+      <span>LF</span>
+      <div>
+        LexFlow
+        <small>Юридическая практика</small>
+      </div>
+    </div>
+    <form class="card" [formGroup]="form" (ngSubmit)="login()">
+      <h1>Вход в систему</h1>
+      <label>
+        Логин
+        <input autocomplete="username" autocapitalize="none" formControlName="login" />
+      </label>
+      <label>
+        Пароль
+        <input type="password" autocomplete="current-password" formControlName="password" />
+      </label>
+      @if (s.error()) {
+        <p class="notice" role="alert">{{ s.error() }}</p>
+      }
+      <button class="primary" [disabled]="s.busy() || form.invalid">Войти</button>
+    </form>
+  </section>
+}

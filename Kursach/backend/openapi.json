@@ -1,0 +1,2672 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LexFlow",
+    "version": "3.0.0",
+    "description": "Сессия JSESSIONID. Для POST передавайте токен из cookie XSRF-TOKEN в X-XSRF-TOKEN. GET /api/auth/csrf выдаёт токен. WebSocket /api/events?cursor=... принимает тот же Origin и сессию. Сервер возвращает Ready или Workspace при открытии и Event после подтверждения транзакции. При восстановлении лицензии возможен новый снимок."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/auth/csrf": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          }
+        }
+      }
+    },
+    "/workspace": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "login",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/auth/profile": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "login",
+                  "currentPassword"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/persons": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "person": {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  "confirmNew": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "person"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "До 40 участников",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        }
+      }
+    },
+    "/cases": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "client": {
+                    "type": "integer"
+                  },
+                  "opponent": {
+                    "type": "integer"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "confirmNew": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "client",
+                  "opponent",
+                  "description"
+                ],
+                "if": {
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "version"
+                  ]
+                },
+                "examples": [
+                  {
+                    "client": 2,
+                    "opponent": 1,
+                    "description": "Поставка",
+                    "confirmNew": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/offer": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "agent": {
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "commission": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version",
+                  "agent",
+                  "amount",
+                  "commission"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/review": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "conflict": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version",
+                  "reason",
+                  "conflict"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/programs": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "operation": {
+                    "enum": [
+                      "save",
+                      "publish",
+                      "discard",
+                      "delete",
+                      "toggle"
+                    ]
+                  },
+                  "rule": {
+                    "$ref": "#/components/schemas/Definition"
+                  }
+                },
+                "required": [
+                  "operation"
+                ],
+                "if": {
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "version"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/preview": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matches": {
+                      "type": "integer"
+                    },
+                    "expires": {
+                      "type": "integer"
+                    },
+                    "changed": {
+                      "type": "integer"
+                    },
+                    "cases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "rule": {
+                    "$ref": "#/components/schemas/Definition"
+                  },
+                  "caseId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "0 для сводки без карточек"
+                  }
+                },
+                "required": [
+                  "rule"
+                ]
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/users": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "login": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "admin": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "if": {
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "revision",
+                    "active",
+                    "admin"
+                  ]
+                },
+                "else": {
+                  "required": [
+                    "name",
+                    "login",
+                    "password"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/rules": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/llm": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "token": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "model",
+                  "url",
+                  "active"
+                ]
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/expire": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/license": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "502": {
+            "$ref": "#/components/responses/Status502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/sync": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "502": {
+            "$ref": "#/components/responses/Status502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/select": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/sign": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "signed=false означает сохранённый результат повторной проверки с конфликтом. Договор не подписан.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/close": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/cancel": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/check": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/cases/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Изменения после выполнения команды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delta"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "integer"
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
+    "/admin/llm/check": {
+      "post": {
+        "summary": "Проверить активное подключение GigaChat нейтральным запросом",
+        "responses": {
+          "200": {
+            "description": "GigaChat ответил",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "delta": {
+                      "const": true
+                    },
+                    "available": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "delta",
+                    "available"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "423": {
+            "$ref": "#/components/responses/Status423"
+          },
+          "502": {
+            "$ref": "#/components/responses/Status502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Status504"
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "JSESSIONID"
+      }
+    },
+    "schemas": {
+      "Person": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "birth": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "inn": {
+            "type": "string",
+            "pattern": "^([0-9]{10}|[0-9]{12})?$"
+          },
+          "ogrn": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "company",
+              "person"
+            ]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "agent",
+                "client",
+                "opponent"
+              ]
+            },
+            "minItems": 1
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "roles"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string"
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "login",
+          "active",
+          "admin"
+        ]
+      },
+      "Offer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "agent": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "commission": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "new",
+              "checking",
+              "waiting",
+              "active",
+              "expired",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "profit": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "margin": {
+            "type": "number"
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "signed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "activated": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lockPrice": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "restriction": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "Matter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "client": {
+            "type": "integer"
+          },
+          "opponent": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "checking",
+              "waiting",
+              "active",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            }
+          },
+          "best": {
+            "type": "integer"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ruleNote": {
+            "type": "string"
+          },
+          "lockCancel": {
+            "type": "string"
+          },
+          "lockParties": {
+            "type": "string"
+          },
+          "lockNew": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "status",
+          "client",
+          "opponent",
+          "description",
+          "offers",
+          "checks"
+        ]
+      },
+      "Workspace": {
+        "type": "object",
+        "properties": {
+          "me": {
+            "$ref": "#/components/schemas/User"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Matter"
+            }
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            }
+          },
+          "policy": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "years": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": []
+          },
+          "license": {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "offlineHours": {
+                "type": "integer"
+              },
+              "sync": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "valid"
+            ]
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaseRule"
+            }
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "registryConfigured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cursor",
+          "me",
+          "cases",
+          "people",
+          "license",
+          "policy",
+          "users",
+          "rules",
+          "programs"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "examples": [
+          {
+            "message": "Есть похожие записи",
+            "details": [
+              {
+                "id": 12,
+                "name": "Иван Петров",
+                "score": 80,
+                "hard": false,
+                "reason": "Похожее название"
+              }
+            ]
+          }
+        ]
+      },
+      "Check": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "integer"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "warning",
+              "blocked"
+            ]
+          },
+          "author": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "result"
+        ]
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": []
+      },
+      "BaseRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "max",
+              "years",
+              "days"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "Program": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "integer"
+          },
+          "by": {
+            "type": "string"
+          },
+          "draft": {
+            "type": "object"
+          },
+          "published": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "Definition": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ruleType": {
+            "const": "case_policy"
+          },
+          "definition": {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": 1
+              },
+              "root": {
+                "const": "cases"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "schema",
+              "root",
+              "priority",
+              "blocks"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "ruleType",
+          "definition"
+        ]
+      },
+      "Delta": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Matter"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "policy": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "years": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": []
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaseRule"
+            }
+          },
+          "llm": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "removedPrograms": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "delta": {
+            "const": true
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "savedPersonId": {
+            "type": "integer"
+          },
+          "savedProgramId": {
+            "type": "integer"
+          },
+          "createdCaseId": {
+            "type": "integer"
+          },
+          "ack": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "me": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "delta"
+        ],
+        "description": "Ответ на команду. ack обозначает событие этой операции и не заменяет курсор потока. Массивы содержат только изменённые записи."
+      },
+      "Ready": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "const": true
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ready",
+          "cursor"
+        ]
+      },
+      "CasePatch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "client": {
+            "type": "integer"
+          },
+          "opponent": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "checking",
+              "waiting",
+              "active",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            }
+          },
+          "best": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ruleNote": {
+            "type": "string"
+          },
+          "lockCancel": {
+            "type": "string"
+          },
+          "lockParties": {
+            "type": "string"
+          },
+          "lockNew": {
+            "type": "string"
+          },
+          "base": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "base",
+          "version"
+        ],
+        "description": "base — ожидаемая версия. Поля со значением null убрать. offers объединить по id, checks добавить в начало."
+      },
+      "Event": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Matter"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "policy": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "years": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": []
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaseRule"
+            }
+          },
+          "llm": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "removedPrograms": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "delta": {
+            "const": true
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "casePatch": {
+            "$ref": "#/components/schemas/CasePatch"
+          }
+        },
+        "required": [
+          "delta",
+          "cursor"
+        ],
+        "examples": [
+          {
+            "delta": true,
+            "cursor": "instance-42",
+            "casePatch": {
+              "id": 5,
+              "base": 12,
+              "version": 13,
+              "description": "Новая редакция"
+            }
+          }
+        ]
+      }
+    },
+    "responses": {
+      "Status400": {
+        "description": "Неверные данные или формат команды",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status401": {
+        "description": "Нужен вход или сеанс завершён",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status403": {
+        "description": "Недостаточно прав или неверный CSRF",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status404": {
+        "description": "Запись не найдена",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status405": {
+        "description": "Метод не поддерживается",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status409": {
+        "description": "Дубликат, конфликт состояния или устаревшая версия",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status415": {
+        "description": "Ожидается application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status423": {
+        "description": "Требуется действующая лицензия",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status502": {
+        "description": "Ошибка ответа внешней службы",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status503": {
+        "description": "Интеграция не настроена",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Status504": {
+        "description": "Истекло время ожидания GigaChat",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Csrf": {
+        "name": "X-XSRF-TOKEN",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "in": "header"
+      }
+    }
+  }
+}

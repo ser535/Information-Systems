@@ -1,0 +1,28 @@
+# Local operating system and editor files
+.DS_Store
+._*
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.key
+*.pem
+*.jks
+*.p12
+*.pfx
+*.keystore
+*.log
+
+# Local PostgreSQL volumes and backups
+pgdata/
+*.dump
+*.sql.gz
+*.sql.bak

@@ -3,9 +3,9 @@ VALUES ('ADMIN', 'Organization Administrator', 'Full access, manages settings an
        ('MANAGER', 'Sales Manager / Lawyer', 'Works with leads, clients and agents');
 
 INSERT INTO users (email, password_hash, full_name)
-VALUES ('admin@lawfirm.ru', digest('admin123', 'sha256'), 'Kobik Nikita Alekseevich'),
-       ('manager1@lawfirm.ru', digest('manager123', 'sha256'), 'Gladyshev Ivan'),
-       ('manager2@lawfirm.ru', digest('manager123', 'sha256'), 'Khloptsov Sergey');
+VALUES ('admin@lawfirm.ru', convert_to(crypt('admin123',gen_salt('bf',10)), 'UTF8'), 'Kobik Nikita Alekseevich'),
+       ('manager1@lawfirm.ru', convert_to(crypt('manager123',gen_salt('bf',10)), 'UTF8'), 'Gladyshev Ivan'),
+       ('manager2@lawfirm.ru', convert_to(crypt('manager123',gen_salt('bf',10)), 'UTF8'), 'Khloptsov Sergey');
 
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id, r.id
@@ -228,15 +228,3 @@ INSERT INTO conflict_checks (case_id, result, reason, checked_by, checked_at)
 SELECT id, 'ok', 'No conflicts found at the time of check (test data)', created_by, created_at
 FROM cases
 WHERE description IN ('Corporate dispute', 'Trademark protection', 'Contract dispute');
-
-INSERT INTO llm_settings (provider, base_url, model, api_token_encrypted,
-                          is_active, updated_by)
-VALUES ('yandexgpt',
-        'https://llm.api.cloud.yandex.net/foundationModels/v1',
-        'yandexgpt-lite',
-        pgp_sym_encrypt('test-token-12345', 'secret-key'),
-        TRUE,
-        (SELECT id FROM users WHERE email = 'admin@lawfirm.ru'));
-
-INSERT INTO license_activations (activation_key, jwt_token, last_successful_sync)
-VALUES ('LAWFIRM-DEMO-2026', 'eyJhbGciOiJIUzI1NiJ9.demo', now());

@@ -11,6 +11,7 @@ import ru.itmo.lawfirm.service.*;
 
 @RestController
 @RequestMapping("/api/admin")
+@org.springframework.context.annotation.Profile("legacy")
 public class AdminController {
     private final RuleService rules;
     private final WorkflowService workflow;

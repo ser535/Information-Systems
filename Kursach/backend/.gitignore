@@ -1,19 +1,15 @@
+# Gradle and Java output. Keep gradle/wrapper and source directories.
 .gradle/
-build/
-out/
-.idea/
-*.iml
-.vscode/
-.DS_Store
-.env
-.env.*
-!.env.example
-*.log
-*.pem
-*.key
-*.jks
-*.p12
-local-data/
+/build/
+/out/
 *.class
+
+# Local storage and machine-specific Spring configuration
+/local-data/
+/backups/
+application-local.yml
+application-local.yaml
+application-local.properties
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/

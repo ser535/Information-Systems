@@ -11,6 +11,7 @@ import ru.itmo.lawfirm.service.*;
 
 @RestController
 @RequestMapping("/api/cases")
+@org.springframework.context.annotation.Profile("legacy")
 public class CaseController {
     private final WorkflowService workflow;
     private final AccountService accounts;

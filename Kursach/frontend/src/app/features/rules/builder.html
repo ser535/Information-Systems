@@ -1,0 +1,492 @@
+@if (!doc) {
+  <section class="card library">
+    <div class="detail-head">
+      <div>
+        <h2>Конструктор правил</h2>
+        <p class="muted">Уточняйте базовые параметры для отдельных дел и предложений.</p>
+      </div>
+      <button class="primary" (click)="start()">Создать правило</button>
+    </div>
+    @for (e of entries; track e.id) {
+      <div class="entry">
+        <div>
+          <button class="link" (click)="start(definition(e), e.version)">
+            {{ definition(e).name }}
+          </button>
+          <small>
+            № {{ e.id }} · Приоритет {{ definition(e).priority }} · {{ e.by }} ·
+            {{ e.at | date: 'dd.MM.yyyy, HH:mm' }} · версия {{ e.version }}
+          </small>
+          @if (e.published && e.draft) {
+            <small>Опубликовано «{{ e.published.name }}» · приоритет {{ e.published.priority }}</small>
+          }
+        </div>
+        <div>
+          @if (e.published) {
+            <span [class]="e.enabled ? 'badge ok' : 'badge'">
+              {{ e.enabled ? 'Включено' : 'Выключено' }}
+            </span>
+          }
+          @if (e.draft) {
+            <span class="badge warning">Черновик</span>
+          }
+        </div>
+        <div class="actions">
+          <button class="secondary" (click)="start(definition(e), e.version)">Открыть</button>
+          <button class="secondary" (click)="duplicate(e)">Копия</button>
+          @if (e.published) {
+            <button class="secondary" (click)="manage(e, 'toggle')">
+              {{ e.enabled ? 'Отключить' : 'Включить' }}
+            </button>
+          }
+          @if (e.draft) {
+            <button class="danger" (click)="manage(e, 'discard')">Удалить черновик</button>
+          } @else if (!e.enabled) {
+            <button class="danger" (click)="manage(e, 'delete')">Удалить</button>
+          }
+        </div>
+      </div>
+    }
+    <div class="examples">
+      <strong>Начать с примера</strong>
+      @for (p of examples; track p.name) {
+        <button class="secondary" (click)="start(p)">{{ p.name }}</button>
+      }
+    </div>
+  </section>
+} @else {
+  <section class="card editor">
+    <div class="detail-head">
+      <h2>Конструктор правил</h2>
+      <div class="actions">
+        <button class="secondary" (click)="cancel()">К списку</button>
+        <button class="secondary" (click)="submit('save')" [disabled]="!!error || s.busy()">
+          Сохранить черновик
+        </button>
+        <button
+          class="primary"
+          (click)="publish()"
+          [disabled]="!!error || s.busy() || !!preview?.overflow"
+        >
+          Опубликовать
+        </button>
+      </div>
+    </div>
+    <div class="meta">
+      <label>
+        Название правила
+        <input
+          [ngModel]="doc.name"
+          (ngModelChange)="patch(doc, { name: $event })"
+          maxlength="120"
+          placeholder="Например, условия крупных сделок"
+        />
+      </label>
+      <label>
+        Приоритет
+        <input
+          type="number"
+          step="1"
+          [ngModel]="doc.priority"
+          (ngModelChange)="patch(doc, { priority: $event })"
+        />
+      </label>
+    </div>
+    <p class="muted">
+      Большее число имеет приоритет. При равенстве побеждает правило с большим номером. Внутри правила
+      действует последнее назначение параметра.
+    </p>
+  </section>
+  <div class="studio">
+    <aside class="card tools">
+      <h3>Блоки</h3>
+      <p class="muted">
+        Перетащите блок на пунктир, чтобы добавить, или на другой блок, чтобы заменить.
+      </p>
+      <p class="muted">Удерживайте Shift, чтобы вложить прежний блок в новый цикл или условие.</p>
+      @for (t of palette; track t.kind) {
+        <button
+          [class]="'tile ' + t.kind"
+          draggable="true"
+          (dragstart)="begin($event, t.kind)"
+          (dragend)="endDrag()"
+          (click)="add(t.kind)"
+        >
+          {{ t.title }}
+          <small>{{ t.description }}</small>
+        </button>
+      }
+      <div class="actions">
+        <button class="secondary" [disabled]="!history.length" (click)="undo()">Отменить</button>
+        <button class="secondary" [disabled]="!future.length" (click)="undo(true)">Повторить</button>
+      </div>
+      <details>
+        <summary>Как работают блоки</summary>
+        <p class="muted">
+          Для вставки без перетаскивания нажмите на пунктир, затем выберите блок слева. Проверки
+          перебираются от новой к старой. Вне цикла действие относится ко всему делу. В цикле предложений
+          оно применяется к текущему предложению. Во вложенном цикле доступны оба набора полей. Глубина
+          архива всегда относится ко всему делу. Нельзя менять подписанные сделки или обходить прямой
+          конфликт.
+        </p>
+      </details>
+    </aside>
+    <section class="canvas card">
+      <div class="start">Для каждого открытого дела</div>
+      <ng-container *ngTemplateOutlet="stack; context: { $implicit: doc.blocks, scope: 'case' }" />
+      @if (warning || error) {
+        <p class="issue" role="status">{{ warning || error }}</p>
+      }
+    </section>
+  </div>
+  <ng-template #stack let-list let-scope="scope">
+    @for (b of list; track b; let i = $index) {
+      <div
+        [class]="'piece ' + b.kind"
+        [attr.data-drop]="hovered === b ? hint : null"
+        (dragover)="over($event, list, b)"
+        (dragleave)="leave($event)"
+        (drop)="drop($event, list, scope, b)"
+      >
+        <div class="bar">
+          <strong draggable="true" (dragstart)="begin($event, b.kind, list, b)" (dragend)="endDrag()">
+            <span aria-hidden="true">⠿</span>
+            {{
+              b.kind === 'if'
+                ? 'Если'
+                : b.kind === 'offers'
+                  ? 'Для каждого предложения'
+                  : b.kind === 'checks'
+                    ? 'Для каждой проверки'
+                    : 'Действие'
+            }}
+          </strong>
+          <div class="controls">
+            <button
+              aria-label="Переместить выше"
+              title="Выше"
+              [disabled]="!i"
+              (click)="move(list, i, -1)"
+            >
+              ↑
+            </button>
+            <button
+              aria-label="Переместить ниже"
+              title="Ниже"
+              [disabled]="i === list.length - 1"
+              (click)="move(list, i, 1)"
+            >
+              ↓
+            </button>
+            <button title="Дублировать блок" aria-label="Дублировать блок" (click)="copy(list, i)">
+              ⧉
+            </button>
+            <button title="Удалить блок" aria-label="Удалить блок" (click)="remove(list, i)">×</button>
+          </div>
+        </div>
+        @if (b.kind === 'if') {
+          <div class="conditions">
+            @if (b.tests.length > 1) {
+              <select
+                class="mode"
+                aria-label="Логика условий"
+                [ngModel]="b.mode"
+                (ngModelChange)="patch(b, { mode: $event })"
+              >
+                <option value="all">Все условия · И</option>
+                <option value="any">Любое условие · ИЛИ</option>
+              </select>
+            }
+            @for (t of b.tests; track t; let j = $index) {
+              <div class="sentence">
+                <select aria-label="Поле условия" [ngModel]="t.field" (ngModelChange)="field(t, $event)">
+                  @for (k of fieldKeys(scope); track k) {
+                    <option [value]="k">{{ fields[k].label }}</option>
+                  }
+                </select>
+                <select
+                  aria-label="Сравнение"
+                  class="operator"
+                  [ngModel]="t.op"
+                  (ngModelChange)="patch(t, { op: $event })"
+                >
+                  @for (k of operators(fields[t.field]); track k) {
+                    <option [value]="k">{{ ops[k] }}</option>
+                  }
+                </select>
+                @if (t.rhs) {
+                  <select
+                    aria-label="Второе поле"
+                    [ngModel]="t.rhs"
+                    (ngModelChange)="patch(t, { rhs: $event })"
+                  >
+                    @for (k of alternatives(t, scope); track k) {
+                      <option [value]="k">{{ fields[k].label }}</option>
+                    }
+                  </select>
+                } @else if (fields[t.field].role) {
+                  <select
+                    aria-label="Участник"
+                    [ngModel]="t.value"
+                    (ngModelChange)="patch(t, { value: $event })"
+                  >
+                    <option [ngValue]="0">Выберите участника</option>
+                    @for (p of people(t.field); track p.id) {
+                      <option [ngValue]="p.id">{{ p.name }} · {{ p.inn || '№ ' + p.id }}</option>
+                    }
+                  </select>
+                } @else if (fields[t.field].choices; as options) {
+                  <select
+                    aria-label="Значение условия"
+                    [ngModel]="t.value"
+                    (ngModelChange)="patch(t, { value: $event })"
+                  >
+                    @for (k of keys(options); track k) {
+                      <option [value]="k">{{ options[k] }}</option>
+                    }
+                  </select>
+                } @else if (fields[t.field].unit) {
+                  <input
+                    type="number"
+                    aria-label="Порог"
+                    [ngModel]="t.value"
+                    (ngModelChange)="patch(t, { value: $event })"
+                  />
+                  <span>{{ fields[t.field].unit }}</span>
+                } @else {
+                  <input
+                    aria-label="Текст условия"
+                    maxlength="255"
+                    [ngModel]="t.value"
+                    (ngModelChange)="patch(t, { value: $event })"
+                  />
+                }
+                @if (alternatives(t, scope).length) {
+                  <button class="link" (click)="toggleComparison(t, scope)">
+                    {{ t.rhs ? 'Задать значение' : 'Сравнить с полем' }}
+                  </button>
+                }
+                @if (b.tests.length > 1) {
+                  <button class="link" aria-label="Удалить условие" (click)="removeTest(b, j)">×</button>
+                }
+              </div>
+            }
+            <button class="link" (click)="addTest(b, scope)">+ Условие</button>
+          </div>
+          <div class="branch">Тогда</div>
+          <ng-container *ngTemplateOutlet="stack; context: { $implicit: b.body, scope: scope }" />
+          @if (b.otherwise.length || target?.list === b.otherwise) {
+            <div class="branch">Иначе</div>
+            <ng-container *ngTemplateOutlet="stack; context: { $implicit: b.otherwise, scope: scope }" />
+          } @else {
+            <button
+              class="link otherwise"
+              (click)="select(b.otherwise, scope)"
+              [class.hover]="hovered === b.otherwise"
+              (dragover)="over($event, b.otherwise)"
+              (dragleave)="leave($event)"
+              (drop)="drop($event, b.otherwise, scope)"
+            >
+              + Иначе
+            </button>
+          }
+        } @else if (b.kind === 'set') {
+          <div class="sentence">
+            <select
+              aria-label="Параметр действия"
+              [ngModel]="b.key"
+              (ngModelChange)="
+                patch(b, { key: $event, value: actions[$event].initial, from: undefined })
+              "
+            >
+              @for (k of actionKeys(scope); track k) {
+                <option [value]="k">{{ actions[k].label }}</option>
+              }
+            </select>
+            @if (actions[b.key].unit) {
+              @if (b.from) {
+                <select
+                  aria-label="Источник действия"
+                  [ngModel]="b.from"
+                  (ngModelChange)="patch(b, { from: $event })"
+                >
+                  @for (k of operands(b.key, scope); track k) {
+                    <option [value]="k">{{ fields[k].label }}</option>
+                  }
+                </select>
+                <span>плюс</span>
+              }
+              <input
+                aria-label="Значение действия"
+                type="number"
+                [min]="b.from ? -(actions[b.key].max ?? 0) : (actions[b.key].min ?? null)"
+                [max]="actions[b.key].max ?? null"
+                [step]="b.key === 'years' || b.key === 'days' ? 1 : 0.01"
+                [ngModel]="b.value"
+                (ngModelChange)="patch(b, { value: $event })"
+              />
+              <span>{{ b.from && actions[b.key].unit === '%' ? 'п. п.' : actions[b.key].unit }}</span>
+              @if (operands(b.key, scope).length) {
+                <button
+                  class="link"
+                  (click)="
+                    patch(b, {
+                      from: b.from ? undefined : operands(b.key, scope)[0],
+                      value: b.from ? actions[b.key].initial : 0,
+                    })
+                  "
+                >
+                  {{ b.from ? 'Задать число' : 'Из поля' }}
+                </button>
+              }
+            } @else {
+              <input
+                aria-label="Текст действия"
+                maxlength="200"
+                [ngModel]="b.value"
+                (ngModelChange)="patch(b, { value: $event })"
+              />
+            }
+          </div>
+          @if (['lockParties', 'lockCancel', 'lockNew'].includes(b.key)) {
+            <small>Действует на всё дело.</small>
+          }
+          @if (b.key === 'years') {
+            <small>
+              Применяется ко всему делу при следующей проверке. Ноль — только текущие клиенты.
+            </small>
+          }
+
+          @if (b.from) {
+            <small>
+              Для вычитания укажите отрицательное число. Результат ограничен диапазоном 0–{{
+                actions[b.key].max
+              }}
+              {{ actions[b.key].unit }}.
+            </small>
+          }
+        } @else {
+          <ng-container
+            *ngTemplateOutlet="stack; context: { $implicit: b.body, scope: nested(scope, b.kind) }"
+          />
+        }
+      </div>
+    }
+    <button
+      class="slot"
+      [class.chosen]="target?.list === list"
+      [class.hover]="hovered === list"
+      (click)="select(list, scope)"
+      (dragover)="over($event, list)"
+      (dragleave)="leave($event)"
+      (drop)="drop($event, list, scope)"
+    >
+      {{ target?.list === list ? '＋ Вставить сюда · выберите блок' : '＋ Добавить блок сюда' }}
+    </button>
+  </ng-template>
+  @if (preview; as report) {
+    <section class="card preview">
+      <div class="detail-head">
+        <h2>Проверка на данных</h2>
+        <span class="badge">Без сохранения</span>
+      </div>
+      <p class="muted">
+        Открытых дел — {{ report.cases.length }}. Под условия попадают {{ report.match }}. Параметры
+        изменятся у {{ report.changes }}.
+      </p>
+      @if (report.overflow) {
+        <p class="issue">
+          Слишком много итераций для предпросмотра. Сократите вложенность циклов перед публикацией.
+        </p>
+      }
+      @if (report.expires) {
+        <p class="issue">
+          Сразу истечёт приоритет в {{ report.expires }} делах. Проверьте сроки до публикации.
+        </p>
+      }
+      @if (report.selected; as item) {
+        <label>
+          Дело для проверки
+          <select [ngModel]="item.m.id" (ngModelChange)="sample = $event">
+            @for (v of report.cases; track v.m.id) {
+              <option [ngValue]="v.m.id">
+                № {{ v.m.id }} · {{ v.m.description }} {{ v.hits.length ? '· есть действия' : '' }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (!item.hits.length) {
+          <p>Для этого дела ни одно действие правила не сработало.</p>
+        }
+        @if (item.hits.length > 100) {
+          <small>
+            Показаны первые 100 действий из {{ item.hits.length }}. Итог учитывает все действия.
+          </small>
+        }
+        @for (h of item.hits.slice(0, 100); track $index) {
+          <div class="hit">
+            {{ h.offer ? 'Предложение № ' + h.offer : h.check ? 'Проверка № ' + h.check : 'Всё дело' }} ·
+            {{ actions[h.key].label }} →
+            <strong>{{ h.value }} {{ actions[h.key].unit }}</strong>
+          </div>
+        }
+        <p class="muted">
+          Итог с учётом всех включённых правил · глубина архива
+          @if (item.previous.years !== item.result.base.years) {
+            {{ item.previous.years }} →
+          }
+          {{ item.result.base.years }} г.
+          {{ item.result.base.note }}
+        </p>
+        @if (item.result.base.lockNew) {
+          <small>Новые предложения недоступны · {{ item.result.base.lockNew }}</small>
+        }
+        @if (item.result.base.lockParties) {
+          <small>Смена сторон недоступна · {{ item.result.base.lockParties }}</small>
+        }
+        @if (item.result.base.lockCancel) {
+          <small>Отмена недоступна · {{ item.result.base.lockCancel }}</small>
+        }
+        @for (r of item.rows; track r.o.id) {
+          <div class="line">
+            <strong>{{ s.name(r.o.agent) }}</strong>
+            · лимит комиссии агента
+            @if (r.previous.max !== r.l.max) {
+              {{ r.previous.max }}% →
+            }
+            {{ r.l.max }}% · срок приоритета агента
+            @if (r.previous.days !== r.l.days) {
+              {{ r.previous.days }} →
+            }
+            {{ r.l.days }} дн.
+            @if (r.expires) {
+              <small class="red">Приоритет истечёт сразу</small>
+            }
+            @if (r.l.lockPrice) {
+              <small>Условия зафиксированы · {{ r.l.lockPrice }}</small>
+            }
+            @if (r.stop) {
+              <small class="red">{{ r.stop }}</small>
+            }
+            @if (r.l.note !== item.result.base.note) {
+              <small>{{ r.l.note }}</small>
+            }
+          </div>
+        }
+      }
+      <details>
+        <summary>Структура правила для базы данных</summary>
+        <pre>{{ json }}</pre>
+      </details>
+    </section>
+  }
+}
+@if (confirm; as c) {
+  <lf-modal [heading]="c.title" (dismiss)="confirm = undefined">
+    <p>{{ c.text }}</p>
+    <div class="dialog-actions">
+      <button class="secondary" (click)="confirm = undefined">Назад</button>
+      <button class="primary" (click)="proceed()">Подтвердить</button>
+    </div>
+  </lf-modal>
+}

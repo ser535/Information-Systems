@@ -23,7 +23,7 @@ public class LicenseClient {
     }
 
     public String sync(String activationKey) {
-        if (url.isBlank()) throw ApiException.bad("LICENSE_URL is not configured");
+        if (url.isBlank()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"Сервис лицензирования не настроен");
         try {
             var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("activationKey", activationKey)))).build();

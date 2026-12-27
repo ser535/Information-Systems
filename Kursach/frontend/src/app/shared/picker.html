@@ -1,0 +1,28 @@
+<label>
+  {{ roles[role()] }}
+  <input
+    type="search"
+    autocomplete="off"
+    [placeholder]="'Поиск по имени, ИНН или телефону'"
+    [ngModel]="term"
+    (ngModelChange)="type($event)"
+    (focus)="visible = true"
+    (click)="visible = true"
+    (keydown.enter)="$event.preventDefault(); chooseFirst()"
+    (keydown.escape)="visible = false; $event.stopPropagation()"
+  />
+</label>
+@if (visible) {
+  <div class="choices">
+    <button type="button" class="add-option" (click)="add()">Добавить нового</button>
+    @for (p of options; track p.id) {
+      <button class="option" type="button" (click)="choose(p.id)">
+        {{ p.name }}
+        <small>{{ p.inn || p.email || p.phone || '№ ' + p.id }}</small>
+      </button>
+    } @empty {
+      <p class="muted">Совпадений нет.</p>
+    }
+    <button class="muted" type="button" (click)="visible = false">Скрыть список</button>
+  </div>
+}

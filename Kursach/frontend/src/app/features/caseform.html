@@ -1,0 +1,75 @@
+<lf-modal [heading]="matter() ? 'Изменить дело' : 'Новое дело'" (dismiss)="close()">
+  <form (ngSubmit)="save()">
+    @if (stale && matter(); as latest) {
+      <div class="notice" role="alert">
+        Дело изменено · {{ latest.updatedBy || 'Система' }}. Ваш черновик сохранён в форме.
+        @for (change of changes; track change) {
+          <p>{{ change }}</p>
+        } @empty {
+          <p>Обновились предложения или результаты проверки.</p>
+        }
+        @if (open(latest)) {
+          <button type="button" class="secondary" (click)="reconcile(false)">
+            Загрузить новую версию
+          </button>
+          <button type="button" class="secondary" (click)="reconcile(true)">Оставить мои правки</button>
+        } @else {
+          <p>Редактирование больше недоступно.</p>
+        }
+      </div>
+    }
+    @if (matter()?.lockParties) {
+      <p>{{ s.name(client) }} — {{ s.name(opponent) }}</p>
+      <small>Смена сторон недоступна · {{ matter()?.lockParties }}</small>
+    } @else {
+      <lf-picker role="client" [selected]="client" (picked)="client = $event; reset()" />
+      <lf-picker role="opponent" [selected]="opponent" (picked)="opponent = $event; reset()" />
+    }
+    @if (client && client === opponent) {
+      <p class="notice">Клиент и оппонент должны быть разными лицами.</p>
+    }
+    @if (related.length) {
+      <h3>Незавершённые дела с этими сторонами</h3>
+      <p class="muted">
+        Если обращение относится к тому же делу, откройте его для добавления предложения.
+      </p>
+      @for (m of related; track m.id) {
+        <a class="lead block" [routerLink]="['/cases', m.id]" (click)="close()">
+          № {{ m.id }} · {{ m.description }}
+          <small>{{ s.name(m.client) }} — {{ s.name(m.opponent) }} · {{ statuses[m.status] }}</small>
+        </a>
+      }
+      <label class="check">
+        <input type="checkbox" name="confirm" [(ngModel)]="confirm" />
+        {{ matter() ? 'Подтверждаю изменение' : 'Это отдельное дело' }}
+      </label>
+    }
+    <label>
+      Описание дела
+      <textarea
+        name="description"
+        rows="3"
+        maxlength="4000"
+        [(ngModel)]="description"
+        required
+      ></textarea>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" (click)="close()">Отмена</button>
+      <button
+        class="primary"
+        [disabled]="
+          stale ||
+          s.busy() ||
+          !client ||
+          !opponent ||
+          client === opponent ||
+          !description.trim() ||
+          (related.length && !confirm)
+        "
+      >
+        {{ matter() ? 'Сохранить' : 'Создать дело' }}
+      </button>
+    </div>
+  </form>
+</lf-modal>

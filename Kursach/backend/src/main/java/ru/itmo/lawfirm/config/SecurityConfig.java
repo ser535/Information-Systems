@@ -1,18 +1,17 @@
 package ru.itmo.lawfirm.config;
 
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import ru.itmo.lawfirm.service.AccountService;
 import ru.itmo.lawfirm.service.LicenseService;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
+@org.springframework.context.annotation.Profile("legacy")
 public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -28,10 +27,5 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "MANAGER").anyRequest().denyAll())
                 .httpBasic(b -> {
                 }).build();
-    }
-
-    @Bean
-    ApplicationRunner seedPasswordUpgrade(AccountService accounts) {
-        return args -> accounts.upgradeDemoPasswords();
     }
 }

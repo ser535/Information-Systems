@@ -1,0 +1,14 @@
+<dialog #box [attr.aria-labelledby]="titleId" (cancel)="cancel($event)">
+  <div class="modal">
+    <div class="detail-head">
+      <h2 [id]="titleId">{{ heading() }}</h2>
+      <button class="x" aria-label="Закрыть окно" (click)="dismiss.emit()" [disabled]="s.busy()">
+        ×
+      </button>
+    </div>
+    <ng-content />
+    @if (s.error()) {
+      <p role="alert" class="notice">{{ s.error() }}</p>
+    }
+  </div>
+</dialog>

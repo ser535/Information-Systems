@@ -2,7 +2,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/lawfirm_db}
     username: ${DB_USER:lawfirm}
-    password: ${DB_PASSWORD:lawfirm-local}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -12,12 +12,19 @@ spring:
   jackson:
     default-property-inclusion: non_null
 server:
+  compression:
+    enabled: true
+    min-response-size: 2KB
+  servlet:
+    session:
+      cookie:
+        same-site: strict
+        http-only: true
   error:
     include-message: never
 lawfirm:
   affiliation-url: ${AFFILIATION_URL:}
   affiliation-token: ${AFFILIATION_TOKEN:}
-  demo-seed-passwords: ${DEMO_SEED_PASSWORDS:false}
   settings-key: ${SETTINGS_KEY:}
   expire-delay-ms: ${EXPIRE_DELAY_MS:60000}
   license-required: ${LICENSE_REQUIRED:false}

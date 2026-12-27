@@ -19,7 +19,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"lawfirm.demo-seed-passwords=true", "lawfirm.expire-delay-ms=3600000", "lawfirm.affiliation-url=", "lawfirm.license-required=false"})
+@org.springframework.test.context.ActiveProfiles("legacy")
+@SpringBootTest(properties = {"lawfirm.expire-delay-ms=3600000", "lawfirm.affiliation-url=", "lawfirm.license-required=false"})
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "RUN_DB_TESTS", matches = "true")
 class WorkflowIntegrationTest {
