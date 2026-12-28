@@ -36,6 +36,10 @@ final class LicenseStore {
     tx = new TransactionTemplate(new DataSourceTransactionManager(source));
   }
 
+  Path adminFile() {
+    return home.resolve("admin.bcrypt");
+  }
+
   void initialize() throws Exception {
     Files.createDirectories(
         home, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
@@ -124,8 +128,8 @@ final class LicenseStore {
 
   List<Map<String, Object>> list() {
     return db.queryForList(
-        "SELECT id,max_users,expires,revoked,installation,last_seen FROM licenses ORDER BY id"
-            + " DESC");
+        "SELECT id,max_users,expires,revoked,installation,last_seen, (SELECT max(e.id) FROM events"
+            + " e WHERE e.license=licenses.id) AS revision FROM licenses ORDER BY id DESC");
   }
 
   List<Map<String, Object>> history(long id) {

@@ -11,6 +11,7 @@ final class Console {
   private static final String USAGE =
       """
       lexlicense init | start | status | stop | serve [--port 8787] | public-key
+      lexlicense admin-password [--generate]
       lexlicense issue --users N [--until 2030-01-01T00:00:00Z] [--out FILE]
       lexlicense list | history ID | limit ID N | expiry ID DATE|never
       lexlicense revoke ID | restore ID | release ID
@@ -25,6 +26,12 @@ final class Console {
     String action = args.removeFirst();
     switch (action) {
       case "--help", "-h" -> System.out.print(USAGE);
+      case "admin-password" -> {
+        boolean generate = args.equals(List.of("--generate"));
+        if (!generate) size(args, 0);
+        store.signer();
+        AdminAccess.password(Path.of(data), generate);
+      }
       case "init" -> {
         size(args, 0);
         store.initialize();

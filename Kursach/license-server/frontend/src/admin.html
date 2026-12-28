@@ -1,0 +1,222 @@
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <span>LF</span>
+      <div>LexFlow<small>Сервер лицензирования</small></div>
+    </div>
+    @if (signed()) {
+    <div class="account">
+      <span>Суперадминистратор</span><button (click)="logout()" [disabled]="busy()">Выйти</button>
+    </div>
+    }
+  </div>
+</header>
+@if (ready() && !signed()) {
+<main class="login card">
+  <h1>Вход в управление лицензиями</h1>
+  <form (ngSubmit)="login()">
+    <label>Логин<input name="username" autocomplete="username" required [(ngModel)]="username" /></label>
+    <label
+      >Пароль
+      <span class="secret">
+        <input
+          [type]="shown?'text':'password'"
+          name="password"
+          autocomplete="current-password"
+          required
+          [(ngModel)]="password"
+        />
+        <button type="button" class="link" (click)="shown=!shown">{{shown?'Скрыть':'Показать'}}</button>
+      </span>
+    </label>
+    @if (error()) {
+    <p role="alert">{{error()}}</p>
+    }
+    <button class="primary" [disabled]="busy() || !username.trim() || !password">Войти</button>
+  </form>
+</main>
+} @else if (signed()) {
+<main class="wrap">
+  <div class="title">
+    <h1>Лицензии</h1>
+    <button class="primary" (click)="open(null)" [disabled]="busy()">Выдать лицензию</button>
+  </div>
+  <div class="filters">
+    <input
+      type="search"
+      aria-label="Поиск"
+      placeholder="Номер лицензии или ID установки"
+      [(ngModel)]="query"
+    />
+    <select aria-label="Статус" [(ngModel)]="filter">
+      <option value="">Все статусы</option>
+      <option value="bound">Привязана</option>
+      <option value="free">Свободна</option>
+      <option value="expired">Истекла</option>
+      <option value="revoked">Отозвана</option>
+    </select>
+    <button (click)="refresh()" [disabled]="busy()">Обновить</button>
+  </div>
+  @if (error() && !page()) {
+  <p role="alert">{{error()}}</p>
+  } @if (notice()) {
+  <p role="status">{{notice()}}</p>
+  }
+  <div class="card sheet">
+    <table>
+      <thead>
+        <tr>
+          <th>Лицензия</th>
+          <th>Статус</th>
+          <th>Лимит пользователей</th>
+          <th>Действует до</th>
+          <th>ID установки</th>
+          <th>Последняя связь</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of filtered; track l.id) {
+        <tr>
+          <td><strong>№ {{l.id}}</strong></td>
+          <td><span [class]="'badge '+status(l)">{{statuses[status(l)]}}</span></td>
+          <td data-label="Лимит пользователей">{{l.max_users}}</td>
+          <td data-label="Действует до">
+            {{l.expires?(l.expires*1000|date:'dd.MM.yyyy, HH:mm'):'Бессрочно'}}
+          </td>
+          <td data-label="ID установки" [title]="l.installation||''">
+            {{l.installation?l.installation.slice(0,8)+'…':'—'}}
+          </td>
+          <td data-label="Последняя связь">
+            {{l.last_seen?(l.last_seen*1000|date:'dd.MM.yyyy, HH:mm'):'—'}}
+          </td>
+          <td>
+            <button
+              class="link"
+              [disabled]="busy()"
+              (click)="open(l)"
+              [attr.aria-label]="'Открыть лицензию № '+l.id"
+            >
+              Открыть
+            </button>
+          </td>
+        </tr>
+        } @empty {
+        <tr class="empty">
+          <td colspan="7">
+            @if (busy()) { Загрузка… } @else if (query||filter) { Ничего не найдено.
+            <button class="link" (click)="clear()">Сбросить фильтры</button> } @else { Лицензий пока нет
+            }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</main>
+}
+<dialog
+  #dialog
+  aria-labelledby="modal-heading"
+  (cancel)="$event.preventDefault(); !busy() && page()!=='key' && close()"
+>
+  @if (page(); as mode) {
+  <div class="title">
+    <h2 id="modal-heading">
+      @if (mode==='issue') { Новая лицензия } @else if (mode==='key') { Лицензия № {{issued?.number}}
+      выдана } @else if (mode==='history') { История лицензии № {{selected?.id}} } @else { Лицензия №
+      {{selected?.id}} }
+    </h2>
+    @if(mode!=='key'){<button class="close" [disabled]="busy()" aria-label="Закрыть" (click)="close()">
+      ×</button
+    >}
+  </div>
+  @if (error()) {
+  <p role="alert">{{error()}}</p>
+  } @if (mode==='details'||mode==='issue') { @if(selected; as l){
+  <div class="line">
+    <span [class]="'badge '+status(l)">{{statuses[status(l)]}}</span>
+    <button class="link" [disabled]="busy()" (click)="history()">История</button>
+  </div>
+  @if(l.installation){
+  <p class="device">ID установки<br /><code>{{l.installation}}</code></p>
+  } }
+  <form (ngSubmit)="save()">
+    <label
+      >Лимит пользователей
+      <input type="number" min="1" max="2147483647" required name="maxUsers" [(ngModel)]="limit" />
+      <small>Включая администраторов</small>
+    </label>
+    <label class="check"><input type="checkbox" name="forever" [(ngModel)]="forever" />Бессрочно</label>
+    @if(!forever) {
+    <label
+      >Действует до<input
+        required
+        type="datetime-local"
+        step="1"
+        name="until"
+        [(ngModel)]="until"
+      /><small>Местное время</small></label
+    >
+    }
+    <div class="actions">
+      <button type="button" (click)="close()" [disabled]="busy()">Отмена</button>
+      <button class="primary" [disabled]="busy()">{{selected?'Сохранить':'Выдать ключ'}}</button>
+    </div>
+  </form>
+  @if(selected; as l){
+  <div class="manage">
+    @if(l.installation){<button class="link" (click)="go('release')" [disabled]="busy()">
+      Освободить привязку</button
+    >} @if(l.revoked){<button class="link" (click)="go('restore')" [disabled]="busy()">
+      Восстановить лицензию</button
+    >} @else {<button class="link danger" (click)="go('revoke')" [disabled]="busy()">
+      Отозвать лицензию</button
+    >}
+  </div>
+  } } @else if (mode==='key') {
+  <p>Сохраните ключ сейчас. Повторно посмотреть его нельзя.</p>
+  <code class="key">{{issued?.key}}</code>
+  <div class="actions">
+    <button (click)="copy()">{{copied()?'Скопировано':'Копировать'}}</button>
+    <button class="primary" (click)="close()" [disabled]="busy()">Готово</button>
+  </div>
+  } @else if (mode==='history'){
+  <div class="events">
+    @for(e of events; track $index){
+    <article>
+      <strong>{{eventTitle(e.event)}}</strong>
+      <small>{{e.at*1000|date:'dd.MM.yyyy, HH:mm:ss'}}</small>
+      <div>
+        Лимит — {{e.max_users}} · {{e.expires?'до '+(e.expires*1000|date:'dd.MM.yyyy,
+        HH:mm'):'бессрочно'}}
+      </div>
+      @if(e.installation){<code>{{e.installation}}</code>}
+    </article>
+    } @empty { Записей нет }
+  </div>
+  <div class="actions"><button (click)="go('details')">Назад</button></div>
+  } @else { @switch (mode){ @case ('revoke'){
+  <p>
+    Отозвать лицензию? При следующей синхронизации клиент потеряет доступ к операциям. Данные сохранятся.
+  </p>
+  } @case ('restore'){
+  <p>Снять отзыв лицензии? Срок действия и привязка сохранятся. Клиенту потребуется синхронизация.</p>
+  } @case ('release'){
+  <p>
+    Освободить лицензию для другой установки? Прежняя установка потеряет доступ при следующей
+    синхронизации.
+  </p>
+  } }
+  <div class="actions">
+    <button [disabled]="busy()" (click)="go('details')">Отмена</button>
+    <button
+      [disabled]="busy()"
+      [class]="mode==='restore'?'primary':'destructive'"
+      (click)="mutate(mode)"
+    >
+      {{actions[mode]}}
+    </button>
+  </div>
+  } }
+</dialog>

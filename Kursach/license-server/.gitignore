@@ -5,4 +5,10 @@ data/
 *.sqlite*
 *.plist
 *.pem
+*.bcrypt
 __pycache__/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/test-results/
+frontend/playwright-report/

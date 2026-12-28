@@ -9,6 +9,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 repositories { mavenCentral() }
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework:spring-jdbc'
     implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -29,4 +30,24 @@ tasks.register('clientTest', Test) {
     useJUnitPlatform { includeTags 'client' }
     outputs.upToDateWhen { false }
     testLogging { events 'passed', 'failed' }
+}
+
+def npm = System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm'
+tasks.register('installFrontend', Exec) {
+    workingDir 'frontend'
+    inputs.files 'frontend/package.json', 'frontend/package-lock.json'
+    outputs.dir 'frontend/node_modules'
+    commandLine npm, 'ci', '--no-fund', '--no-audit', '--prefer-offline'
+}
+tasks.register('buildFrontend', Exec) {
+    dependsOn 'installFrontend'
+    workingDir 'frontend'
+    inputs.files 'frontend/angular.json', 'frontend/tsconfig.json', 'frontend/package-lock.json'
+    inputs.dir 'frontend/src'
+    outputs.dir 'frontend/dist'
+    commandLine npm, 'run', 'build'
+}
+tasks.named('processResources') {
+    dependsOn 'buildFrontend'
+    from('frontend/dist/lexflow/browser') { into 'static' }
 }
