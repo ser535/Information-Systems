@@ -3,13 +3,15 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { RequestLog } from './request-log';
 
 interface Entry {
+  name: string | null;
   installation: string | null;
   max_users: number;
   expires: number | null;
 }
-interface License extends Entry {
+export interface License extends Entry {
   id: number;
   revision: number;
   last_seen: number | null;
@@ -24,6 +26,7 @@ type Page = 'issue' | 'key' | 'details' | 'history' | Action;
 
 const labels: Record<string, string> = {
   issue: 'Выдача ключа',
+  rename: 'Изменение названия',
   limit: 'Изменение лимита',
   expiry: 'Изменение срока',
   release: 'Сброс привязки',
@@ -37,7 +40,7 @@ const labels: Record<string, string> = {
 @Component({
   selector: 'lf-admin',
   templateUrl: './admin.html',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RequestLog],
 })
 export class Admin {
   private http = inject(HttpClient);
@@ -57,6 +60,7 @@ export class Admin {
   shown = false;
   selected: License | null = null;
   events: EventRow[] = [];
+  name = '';
   limit: number | null = 5;
   until = '';
   forever = true;
@@ -95,7 +99,21 @@ export class Admin {
     this.signed.set(s.authenticated);
   }
   private async load() {
-    this.items.set(await this.get<License[]>('licenses'));
+    const rows = await this.get<License[]>('licenses');
+    if (!this.signed()) return;
+    const current = new Map(this.items().map((row) => [row.id, row]));
+    for (const row of rows) {
+      if ((current.get(row.id)?.revision ?? -1) <= row.revision) current.set(row.id, row);
+    }
+    this.items.set([...current.values()].sort((a, b) => b.id - a.id));
+  }
+  updateLicense(row: License) {
+    // Replace the list row only. An open form keeps its original revision for conflict checks.
+    this.items.update((rows) =>
+      rows.some((item) => item.id === row.id)
+        ? rows.map((item) => (item.id === row.id && row.revision > item.revision ? row : item))
+        : [row, ...rows].sort((a, b) => b.id - a.id),
+    );
   }
   private reset() {
     this.close();
@@ -152,6 +170,11 @@ export class Admin {
       await this.load();
     });
   }
+  sessionEnded() {
+    if (!this.signed()) return;
+    this.reset();
+    this.error.set('Сеанс завершён. Войдите снова.');
+  }
   logout() {
     return this.run(async () => {
       await this.post('logout', {});
@@ -176,7 +199,10 @@ export class Admin {
     return this.items().filter(
       (row) =>
         (!this.filter || this.status(row) === this.filter) &&
-        (!term || String(row.id) === term || !!row.installation?.toLowerCase().includes(term)),
+        (!term ||
+          String(row.id) === term ||
+          !!row.name?.toLowerCase().includes(term) ||
+          !!row.installation?.toLowerCase().includes(term)),
     );
   }
   clear() {
@@ -189,6 +215,7 @@ export class Admin {
   }
   open(row: License | null) {
     this.selected = row;
+    this.name = row?.name ?? '';
     this.limit = row?.max_users ?? 5;
     this.forever = !row?.expires;
     this.until = row?.expires ? this.local(row.expires) : '';
@@ -231,6 +258,15 @@ export class Admin {
     }
   }
   save() {
+    const name = this.name.trim();
+    if (
+      (!name && (!this.selected || this.selected.name !== null)) ||
+      name.length > 160 ||
+      /[\x00-\x1f\x7f-\x9f]/.test(name)
+    ) {
+      this.error.set('Укажите название лицензии от 1 до 160 символов.');
+      return;
+    }
     const maxUsers = this.limit;
     const expires = this.forever ? null : Math.floor(new Date(this.until).getTime() / 1000);
     if (!maxUsers || !Number.isInteger(maxUsers) || maxUsers < 1 || maxUsers > 2147483647) {
@@ -246,18 +282,18 @@ export class Admin {
       return;
     }
     const limits = { maxUsers, expires };
-    if (this.selected) return this.mutate('edit', limits);
+    if (this.selected) return this.mutate('edit', limits, name || undefined);
     return this.run(async () => {
-      this.issued = await this.post<{ number: number; key: string }>('licenses', limits);
+      this.issued = await this.post<{ number: number; key: string }>('licenses', { name, ...limits });
       this.go('key');
       this.clear();
       await this.load();
     });
   }
-  mutate(action: Action | 'edit', limits?: object) {
+  mutate(action: Action | 'edit', limits?: object, name?: string) {
     const row = this.selected!;
     return this.run(async () => {
-      await this.post('licenses/' + row.id + '/' + action, { revision: row.revision, limits });
+      await this.post('licenses/' + row.id + '/' + action, { revision: row.revision, name, limits });
       this.close();
       await this.load();
       const result = {

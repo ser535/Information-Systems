@@ -45,7 +45,7 @@
     <input
       type="search"
       aria-label="Поиск"
-      placeholder="Номер лицензии или ID установки"
+      placeholder="Название, номер или ID установки"
       [(ngModel)]="query"
     />
     <select aria-label="Статус" [(ngModel)]="filter">
@@ -66,7 +66,7 @@
     <table>
       <thead>
         <tr>
-          <th>Лицензия</th>
+          <th>Название и номер</th>
           <th>Статус</th>
           <th>Лимит пользователей</th>
           <th>Действует до</th>
@@ -78,7 +78,10 @@
       <tbody>
         @for (l of filtered; track l.id) {
         <tr>
-          <td><strong>№ {{l.id}}</strong></td>
+          <td class="recipient">
+            <strong>{{l.name || 'Без названия'}}</strong>
+            <small>№ {{l.id}}</small>
+          </td>
           <td><span [class]="'badge '+status(l)">{{statuses[status(l)]}}</span></td>
           <td data-label="Лимит пользователей">{{l.max_users}}</td>
           <td data-label="Действует до">
@@ -113,6 +116,7 @@
       </tbody>
     </table>
   </div>
+  <lf-request-log (updated)="updateLicense($event)" (expired)="sessionEnded()" />
 </main>
 }
 <dialog
@@ -131,6 +135,9 @@
       ×</button
     >}
   </div>
+  @if (mode==='key' || (mode!=='details' && selected?.name)) {
+  <p class="recipient">{{mode==='key' ? name.trim() : selected?.name}}</p>
+  }
   @if (error()) {
   <p role="alert">{{error()}}</p>
   } @if (mode==='details'||mode==='issue') { @if(selected; as l){
@@ -142,6 +149,10 @@
   <p class="device">ID установки<br /><code>{{l.installation}}</code></p>
   } }
   <form (ngSubmit)="save()">
+    <label>Название
+      <input name="name" maxlength="160" placeholder="Например, ООО «Маяк»"
+        [required]="!selected || selected.name !== null" [(ngModel)]="name" />
+    </label>
     <label
       >Лимит пользователей
       <input type="number" min="1" max="2147483647" required name="maxUsers" [(ngModel)]="limit" />
@@ -186,6 +197,7 @@
     @for(e of events; track $index){
     <article>
       <strong>{{eventTitle(e.event)}}</strong>
+      @if (e.name) { <div class="recipient">{{e.name}}</div> }
       <small>{{e.at*1000|date:'dd.MM.yyyy, HH:mm:ss'}}</small>
       <div>
         Лимит — {{e.max_users}} · {{e.expires?'до '+(e.expires*1000|date:'dd.MM.yyyy,

@@ -124,7 +124,7 @@ class SpringClientTest {
                 System.getenv()
                     .getOrDefault("LEXFLOW_JAR", "../backend/build/libs/lawfirm-backend-0.1.0.jar"))
             .toRealPath();
-    var issued = store.issue(1, null);
+    var issued = store.issue("ООО «Маяк»", 1, null);
     assertEquals(1, start(a, issued.key()).at("/license/maxUsers").asInt());
     var staff =
         Map.of("name", "Lawyer", "login", "lawyer", "password", UUID.randomUUID().toString());

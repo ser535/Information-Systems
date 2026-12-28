@@ -203,6 +203,18 @@ th {
 td {
   border-top: 1px solid var(--line);
 }
+.recipient {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+td.recipient {
+  width: 25%;
+  line-height: 1.4;
+}
+.recipient small {
+  display: block;
+  margin-top: 3px;
+}
 td:last-child {
   text-align: right;
 }
@@ -372,6 +384,9 @@ form p {
     border: none;
     padding: 4px 0;
   }
+  td.recipient {
+    width: auto;
+  }
   td:nth-child(2) {
     text-align: right;
   }
@@ -424,5 +439,69 @@ form p {
   }
   .actions {
     gap: 7px;
+  }
+}
+
+.journal {
+  margin-top: 24px;
+  padding: 0 21px;
+  summary {
+    cursor: pointer;
+    padding: 18px 0;
+    font-weight: 600;
+  }
+  summary small {
+    float: right;
+    line-height: 18px;
+  }
+  summary small::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 6px;
+  }
+  .live {
+    color: var(--green);
+  }
+  .requests {
+    max-height: 295px;
+    overflow: auto;
+  }
+  p {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .request {
+    display: grid;
+    grid-template-columns: 130px 160px 1fr auto;
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  time {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  b {
+    margin-right: 5px;
+  }
+  @media (max-width: 860px) {
+    padding: 0 16px;
+    .request {
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+      font-size: 13px;
+    }
+    .recipient,
+    .outcome {
+      grid-column: 1 / -1;
+    }
   }
 }

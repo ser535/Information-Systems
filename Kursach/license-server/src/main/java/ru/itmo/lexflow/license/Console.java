@@ -10,10 +10,11 @@ final class Console {
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm'Z'").withZone(ZoneOffset.UTC);
   private static final String USAGE =
       """
-      lexlicense init | start | status | stop | serve [--port 8787] | public-key
+      lexlicense init | start | status | logs | stop | serve [--port 8787] | public-key
       lexlicense admin-password [--generate]
-      lexlicense issue --users N [--until 2030-01-01T00:00:00Z] [--out FILE]
+      lexlicense issue --name NAME --users N [--until 2030-01-01T00:00:00Z] [--out FILE]
       lexlicense list | history ID | limit ID N | expiry ID DATE|never
+      lexlicense rename ID NAME
       lexlicense revoke ID | restore ID | release ID
       """;
 
@@ -43,7 +44,8 @@ final class Console {
       }
       case "list" -> {
         size(args, 0);
-        System.out.println("ID  Статус  Лимит  Действует до  UUID установки  Последняя связь");
+        System.out.println(
+            "ID  Название  Статус  Лимит  Действует до  UUID установки  Последняя связь");
         for (var row : store.list()) {
           var expires = (Number) row.get("expires");
           var state =
@@ -53,8 +55,9 @@ final class Console {
                       ? "истекла"
                       : row.get("installation") == null ? "свободна" : "привязана";
           System.out.printf(
-              "%s  %s  %s  %s  %s  %s%n",
+              "%s  %s  %s  %s  %s  %s  %s%n",
               row.get("id"),
+              Objects.toString(row.get("name"), "Без названия"),
               state,
               row.get("max_users"),
               stamp(expires),
@@ -66,27 +69,35 @@ final class Console {
         size(args, 1);
         for (var row : store.history(positive(args.getFirst())))
           System.out.printf(
-              "%s  %s  %s  %s  %s%n",
+              "%s  %s  %s  %s  %s  %s%n",
               stamp(row.get("at")),
               row.get("event"),
+              Objects.toString(row.get("name"), "—"),
               Objects.toString(row.get("installation"), "—"),
               row.get("max_users"),
               stamp(row.get("expires")));
       }
+      case "rename" -> {
+        size(args, 2);
+        int id = positive(args.getFirst());
+        store.rename(id, args.getLast());
+        System.out.println("Лицензия " + id + " обновлена");
+      }
       case "issue" -> {
+        String name = LicenseStore.requireName(option(args, "--name", null));
         int count = positive(option(args, "--users", ""));
         Long until = expiry(option(args, "--until", "never"));
         String file = option(args, "--out", null);
         size(args, 0);
         store.signer();
         if (file == null) {
-          var issued = store.issue(count, until);
+          var issued = store.issue(name, count, until);
           System.out.println(issued + " · сохраните ключ сейчас");
           System.out.println(issued.key());
         } else {
           Path out = Path.of(file);
           SigningKey.createPrivateFile(out);
-          var issued = store.issue(count, until);
+          var issued = store.issue(name, count, until);
           Files.writeString(out, issued.key() + "\n", StandardOpenOption.WRITE);
           System.out.println(issued + " · " + out);
         }

@@ -1,0 +1,21 @@
+<details class="card journal" open>
+  <summary>
+    Журнал запросов
+    <small [class.live]="connected()">{{connected() ? 'В эфире' : 'Подключение…'}}</small>
+  </summary>
+  <div class="requests" role="region" aria-label="Последние запросы">
+    @for (row of entries(); track row.id) {
+      <div class="request">
+        <time [title]="row.at | date:'dd.MM.yyyy HH:mm:ss.SSS'">{{row.at | date:'dd.MM HH:mm:ss'}}</time>
+        <strong>{{actions[row.action]}}</strong>
+        <span class="recipient">{{row.license ? '№ ' + row.license : '—'}}{{row.name ? ' · ' + row.name : ''}}</span>
+        <span class="outcome" [class.danger]="row.status >= 400 || row.result === 'revoked'">
+          @if (row.status) { <b>{{row.status}}</b> }
+          {{results[row.result] || row.result}}
+        </span>
+      </div>
+    } @empty {
+      <p>{{connected() ? 'Запросов от установок пока нет.' : 'Ожидаем соединения с сервером.'}}</p>
+    }
+  </div>
+</details>

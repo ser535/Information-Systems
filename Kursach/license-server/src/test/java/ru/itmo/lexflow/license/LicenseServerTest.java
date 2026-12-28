@@ -52,7 +52,7 @@ class LicenseServerTest {
 
   @BeforeEach
   void issue() {
-    issued = store.issue(3, null);
+    issued = store.issue("ООО «Маяк»", 3, null);
   }
 
   record Packet(byte[] body, String signature) {}
@@ -116,6 +116,7 @@ class LicenseServerTest {
     assertEquals(SigningKey.digest(issued.key()), claims.get("keyHash").asText());
     assertEquals(
         SigningKey.digest(original.get("publicKey").asText()), claims.get("keyId").asText());
+    assertFalse(claims.has("name"));
     assertEquals("lawfirm-license", claims.get("iss").asText());
     assertEquals("lawfirm", claims.get("aud").asText());
     assertTrue(claims.path("exp").asLong() > Instant.now().getEpochSecond());

@@ -21,17 +21,23 @@ final class LicenseService {
   record Result(int status, String value) {}
 
   record License(
-      long id, int maxUsers, Long expires, boolean revoked, String device, String keyId) {
+      long id,
+      String name,
+      int maxUsers,
+      Long expires,
+      boolean revoked,
+      String device,
+      String keyId) {
     boolean boundTo(LicenseRequest req) {
       return req.installationId().equals(device) && req.keyId().equals(keyId);
     }
   }
 
-  Result exchange(LicenseRequest req) {
-    return store.tx.execute(status -> process(req, Instant.now().getEpochSecond()));
+  Result exchange(LicenseRequest req, RequestLog.Trace trace) {
+    return store.tx.execute(status -> process(req, Instant.now().getEpochSecond(), trace));
   }
 
-  private Result process(LicenseRequest r, long now) {
+  private Result process(LicenseRequest r, long now, RequestLog.Trace trace) {
     long timestamp = r.timestamp();
     if (timestamp < now - SKEW || timestamp > now + SKEW) return new Result(400, "clock_skew");
     var db = store.db;
@@ -44,6 +50,7 @@ final class LicenseService {
             (rs, i) ->
                 new License(
                     rs.getLong("id"),
+                    rs.getString("name"),
                     rs.getInt("max_users"),
                     rs.getObject("expires") == null ? null : rs.getLong("expires"),
                     rs.getBoolean("revoked"),
@@ -53,6 +60,7 @@ final class LicenseService {
     if (matches.isEmpty()) return new Result(403, "invalid_license");
     var license = matches.getFirst();
     long id = license.id();
+    trace.identify(id, license.name());
     boolean same = license.boundTo(r);
     String state;
     if (!r.action().equals("activate") && !same) {
@@ -74,8 +82,13 @@ final class LicenseService {
     } else if (license.device() != null && !same) {
       return new Result(409, "already_bound");
     } else {
-      if (r.action().equals("activate"))
+      if (r.action().equals("activate")) {
+        if (!same
+            && !db.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM history WHERE license=?)", Boolean.class, id))
+          trace.firstActivation();
         db.update("INSERT OR IGNORE INTO history VALUES(?,?,?)", id, r.installationId(), r.keyId());
+      }
       db.update(
           "UPDATE licenses SET installation=?,key_id=?,last_seen=? WHERE id=?",
           r.installationId(),
@@ -84,7 +97,9 @@ final class LicenseService {
           id);
       state = "active";
     }
+    trace.result = state;
     store.audit(id, r.action() + "/" + state, r.installationId());
+    trace.captureChange(store, id);
     return new Result(200, token(r, state, now, license));
   }
 

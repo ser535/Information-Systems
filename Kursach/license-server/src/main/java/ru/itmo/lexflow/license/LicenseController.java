@@ -16,7 +16,10 @@ class LicenseController {
   private final LicenseService service;
   private final LicenseStore store;
 
-  LicenseController(LicenseService service, LicenseStore store) {
+  private final RequestLog requests;
+
+  LicenseController(LicenseService service, LicenseStore store, RequestLog requests) {
+    this.requests = requests;
     this.service = service;
     this.store = store;
   }
@@ -29,6 +32,24 @@ class LicenseController {
 
   @RequestMapping("/api/v1/licenses/{action:activate|sync|deactivate}")
   ResponseEntity<?> handle(@PathVariable String action, HttpServletRequest request) {
+    var trace = requests.start(action);
+    try {
+      var response = process(action, request, trace);
+      int status = response.getStatusCode().value();
+      // Only public error codes are logged. A successful response contains the JWT.
+      trace.finish(status, status == 200 ? trace.result : response.getBody().get("error"));
+      return response;
+    } catch (DataAccessException | TransactionException ex) {
+      trace.finish(503, "unavailable");
+      throw ex;
+    } catch (RuntimeException ex) {
+      trace.finish(500, "server_error");
+      throw ex;
+    }
+  }
+
+  private ResponseEntity<Map<String, String>> process(
+      String action, HttpServletRequest request, RequestLog.Trace trace) {
     if (!request.getMethod().equals("POST"))
       return ResponseEntity.status(405)
           .allow(HttpMethod.POST)
@@ -50,11 +71,11 @@ class LicenseController {
     } catch (IllegalArgumentException | GeneralSecurityException | IOException e) {
       return reply(400, "invalid_request");
     }
-    var response = service.exchange(authenticated);
+    var response = service.exchange(authenticated, trace);
     return reply(response.status(), response.value());
   }
 
-  static ResponseEntity<?> reply(int status, String message) {
+  static ResponseEntity<Map<String, String>> reply(int status, String message) {
     return ResponseEntity.status(status)
         .cacheControl(CacheControl.noStore())
         .contentType(MediaType.APPLICATION_JSON)

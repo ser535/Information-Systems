@@ -34,6 +34,48 @@ final class LicenseStore {
     source.setUrl("jdbc:sqlite:" + database);
     db = new JdbcTemplate(source);
     tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+    if (Files.isRegularFile(database)) migrateNames();
+  }
+
+  // Existing licenses and events have no known recipient. Preserve their original IDs and history.
+  private void migrateNames() {
+    tx.executeWithoutResult(
+        status -> {
+          for (String table : List.of("licenses", "events")) {
+            if (db.queryForObject(
+                    "SELECT count(*) FROM pragma_table_info(?) WHERE name='name'",
+                    Integer.class,
+                    table)
+                == 0)
+              db.execute(
+                  "ALTER TABLE "
+                      + table
+                      + " ADD COLUMN name TEXT CHECK(length(trim(name)) BETWEEN 1 AND 160)");
+          }
+        });
+  }
+
+  static String requireName(String value) {
+    String name =
+        value == null
+            ? ""
+            : value.replace('\u00a0', ' ').replace('\u202f', ' ').replace('\u2007', ' ').strip();
+    if (name.isEmpty()
+        || name.length() > 160
+        || name.codePoints().anyMatch(Character::isISOControl))
+      throw new IllegalArgumentException("Укажите название лицензии от 1 до 160 символов");
+    return name;
+  }
+
+  void rename(long id, String input) {
+    String name = requireName(input);
+    tx.executeWithoutResult(
+        status -> {
+          if (db.update("UPDATE licenses SET name=? WHERE id=? AND name IS NOT ?", name, id, name)
+              == 1) audit(id, "rename", null);
+          else if (db.queryForObject("SELECT count(*) FROM licenses WHERE id=?", Integer.class, id)
+              == 0) throw new IllegalArgumentException("Лицензия не найдена");
+        });
   }
 
   Path adminFile() {
@@ -69,8 +111,8 @@ final class LicenseStore {
   void audit(long id, String event, String device) {
     db.update(
         """
-        INSERT INTO events(at,license,event,installation,max_users,expires)
-        SELECT ?,id,?,coalesce(?,installation),max_users,expires FROM licenses WHERE id=?
+        INSERT INTO events(at,license,event,installation,max_users,expires,name)
+        SELECT ?,id,?,coalesce(?,installation),max_users,expires,name FROM licenses WHERE id=?
         """,
         Instant.now().getEpochSecond(),
         event,
@@ -85,17 +127,19 @@ final class LicenseStore {
     }
   }
 
-  Issued issue(int users, Long expires) {
+  Issued issue(String input, int users, Long expires) {
+    String name = requireName(input);
     byte[] random = new byte[14];
     new SecureRandom().nextBytes(random);
     String key = "LF-" + HexFormat.of().withUpperCase().formatHex(random);
     return tx.execute(
         status -> {
           db.update(
-              "INSERT INTO licenses(digest,max_users,expires) VALUES (?,?,?)",
+              "INSERT INTO licenses(digest,max_users,expires,name) VALUES (?,?,?,?)",
               SigningKey.digest(key),
               users,
-              expires);
+              expires,
+              name);
           long id = db.queryForObject("SELECT last_insert_rowid()", Long.class);
           audit(id, "issue", null);
           return new Issued(id, key);
@@ -126,16 +170,26 @@ final class LicenseStore {
         });
   }
 
+  // Explicit projection shared by the admin list and real-time updates.
+  private static final String SUMMARY =
+      """
+      SELECT id,name,max_users,expires,revoked,installation,last_seen,
+        (SELECT max(e.id) FROM events e WHERE e.license=licenses.id) AS revision
+      FROM licenses
+      """;
+
   List<Map<String, Object>> list() {
-    return db.queryForList(
-        "SELECT id,max_users,expires,revoked,installation,last_seen, (SELECT max(e.id) FROM events"
-            + " e WHERE e.license=licenses.id) AS revision FROM licenses ORDER BY id DESC");
+    return db.queryForList(SUMMARY + " ORDER BY id DESC");
+  }
+
+  Map<String, Object> summary(long id) {
+    return db.queryForMap(SUMMARY + " WHERE id=?", id);
   }
 
   List<Map<String, Object>> history(long id) {
     return db.queryForList(
-        "SELECT at,event,installation,max_users,expires FROM events WHERE license=? ORDER BY id"
-            + " DESC LIMIT 100",
+        "SELECT at,event,name,installation,max_users,expires FROM events WHERE license=? ORDER BY"
+            + " id DESC LIMIT 100",
         id);
   }
 }

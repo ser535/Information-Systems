@@ -43,14 +43,25 @@ class AdminController {
     }
   }
 
-  @PostMapping("/licenses")
-  @ResponseStatus(HttpStatus.CREATED)
-  LicenseStore.Issued issue(@RequestBody Limits limits) {
-    limits.validate(null);
-    return store.issue(limits.maxUsers(), limits.expires());
+  private static String validName(String name) {
+    try {
+      return LicenseStore.requireName(name);
+    } catch (IllegalArgumentException ex) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
   }
 
-  record Update(long revision, Limits limits) {}
+  record Issue(String name, Integer maxUsers, Long expires) {}
+
+  @PostMapping("/licenses")
+  @ResponseStatus(HttpStatus.CREATED)
+  LicenseStore.Issued issue(@RequestBody Issue input) {
+    var limits = new Limits(input.maxUsers(), input.expires());
+    limits.validate(null);
+    return store.issue(validName(input.name()), limits.maxUsers(), limits.expires());
+  }
+
+  record Update(long revision, String name, Limits limits) {}
 
   @PostMapping("/licenses/{id}/{action:edit|release|revoke|restore}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -76,6 +87,7 @@ class AdminController {
             Long previous =
                 row.get("expires") == null ? null : ((Number) row.get("expires")).longValue();
             limits.validate(previous);
+            if (input.name() != null) store.rename(id, validName(input.name()));
             if (!limits.maxUsers().equals(row.get("max_users")))
               store.change(id, "limit", limits.maxUsers().longValue());
             if (!Objects.equals(previous, limits.expires()))

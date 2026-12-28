@@ -8,6 +8,11 @@ jar=${LEXFLOW_LICENSE_JAR:-"$app/build/libs/lexflow-license-server.jar"}
 issuer() {
   "$java" -jar "$jar" --data "$data" "$@"
 }
+if [[ "${1:-}" == logs ]]; then
+  if [[ ! -f "$data/server.log" ]]; then echo "Сначала запустите службу"; exit 1; fi
+  echo "Журнал сервера. Для выхода нажмите Ctrl+C"
+  exec tail -n 40 -F "$data/server.log"
+fi
 if [[ "${1:-}" != status && "${1:-}" != stop ]]; then
   if [[ ! -f "$jar" ]]; then echo "Соберите сервер командой ./gradlew bootJar" >&2; exit 1; fi
   if [[ -x /usr/libexec/java_home ]]; then
@@ -23,6 +28,8 @@ health() { curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8787/health; }
 start() {
   issuer public-key > /dev/null
   if ! running; then
+    touch "$data/server.log"
+    chmod 600 "$data/server.log"
     plist="$data/$label.plist"
     printf '%s\n' '<plist version="1.0"><dict/></plist>' > "$plist"
     plutil -insert Label -string "$label" "$plist"
