@@ -16,5 +16,6 @@ RUN gradle --no-daemon bootJar -PangularDist=/ui
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/build/libs/lawfirm-backend-0.1.0.jar app.jar
+RUN mkdir -p /var/lib/lexflow && chown 10001 /var/lib/lexflow && chmod 700 /var/lib/lexflow
 USER 10001
 ENTRYPOINT ["java","-jar","app.jar"]

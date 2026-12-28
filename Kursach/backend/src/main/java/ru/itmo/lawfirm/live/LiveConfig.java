@@ -36,15 +36,31 @@ class LiveConfig implements WebMvcConfigurer {
 
   @Bean
   SmartInitializingSingleton initialAdmin(
-      Data db, Directory directory, Environment env, PlatformTransactionManager manager) {
+      Data db,
+      Directory directory,
+      Environment env,
+      PlatformTransactionManager manager,
+      ru.itmo.lawfirm.service.LicenseService licenses) {
     return () ->
         new TransactionTemplate(manager)
             .executeWithoutResult(
                 status -> {
                   db.sql.queryForList("select pg_advisory_xact_lock(42389)");
+                  boolean setup = env.getProperty("LEXFLOW_SETUP", Boolean.class, false);
                   if (Boolean.TRUE.equals(
-                      db.sql.queryForObject("select exists(select from users)", Boolean.class)))
+                      db.sql.queryForObject("select exists(select from users)", Boolean.class))) {
+                    if (setup)
+                      throw new IllegalStateException(
+                          "Установка уже выполнена. Используйте запуск.");
                     return;
+                  }
+                  if (setup || (licenses.status().required() && !licenses.localMode())) {
+                    if (!licenses.status().required())
+                      throw new IllegalStateException("Лицензирование не настроено");
+                    licenses.activate(env.getProperty("LEXFLOW_SETUP_KEY", ""));
+                  } else if (licenses.localMode()) {
+                    throw new IllegalStateException("Сначала выполните ./lexflow install");
+                  }
                   var login = env.getProperty("LEXFLOW_ADMIN_LOGIN", "");
                   var password = env.getProperty("LEXFLOW_ADMIN_PASSWORD", "");
                   if (login.isBlank() || password.isBlank())

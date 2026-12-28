@@ -39,13 +39,18 @@ services:
       GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
       SETTINGS_KEY: ${SETTINGS_KEY:-}
       LICENSE_REQUIRED: ${LICENSE_REQUIRED:-false}
+      LICENSE_IDENTITY_DIR: /var/lib/lexflow
+      LEXFLOW_SETUP_KEY: ${LEXFLOW_SETUP_KEY:-}
       LICENSE_URL: ${LICENSE_URL:-}
       LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
       LICENSE_ISSUER: ${LICENSE_ISSUER:-lawfirm-license}
       LICENSE_AUDIENCE: ${LICENSE_AUDIENCE:-lawfirm}
+    volumes:
+      - identity:/var/lib/lexflow
     ports: [ '127.0.0.1:8080:8080' ]
     depends_on:
       db:
         condition: service_healthy
 volumes:
   pgdata:
+  identity:

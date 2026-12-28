@@ -1,0 +1,8 @@
+.gradle/
+build/
+out/
+data/
+*.sqlite*
+*.plist
+*.pem
+__pycache__/

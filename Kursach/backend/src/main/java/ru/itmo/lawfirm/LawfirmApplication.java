@@ -8,6 +8,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class LawfirmApplication {
     public static void main(String[] args) {
-        SpringApplication.run(LawfirmApplication.class, args);
+        var app = SpringApplication.run(LawfirmApplication.class, args);
+        if (app.getEnvironment().getProperty("LEXFLOW_SETUP", Boolean.class, false)) {
+            app.close();
+        }
     }
 }

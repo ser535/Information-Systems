@@ -137,17 +137,21 @@ public class Workspace {
     return view(actor, obj().put("cursor", clock.cursor()));
   }
 
+  private ObjectNode licenseJson(LicenseService.Status s) {
+    boolean valid = !s.required() || s.valid();
+    var lic = obj().put("valid", valid).put("required", s.required()).put("offlineHours", 72);
+    if (s.maxUsers() != null) lic.put("maxUsers", s.maxUsers());
+    if (license.localMode()) lic.put("local", true).remove("offlineHours");
+    if (s.lastSuccessfulSync() != null) lic.put("sync", s.lastSuccessfulSync().toEpochMilli());
+    return lic;
+  }
+
   ObjectNode view(ObjectNode actor, ObjectNode w) {
     var s = license.status();
     boolean valid = !s.required() || s.valid(), admin = actor.get("admin").asBoolean();
     w.set("me", actor);
     w.put("live", true);
-    var lic =
-        w.putObject("license")
-            .put("valid", valid)
-            .put("required", s.required())
-            .put("offlineHours", 72);
-    if (s.lastSuccessfulSync() != null) lic.put("sync", s.lastSuccessfulSync().toEpochMilli());
+    w.set("license", licenseJson(s));
     for (String k : List.of("users", "rules", "people", "cases", "programs")) w.putArray(k);
     w.putObject("policy");
     if (!valid) return w;
@@ -286,6 +290,7 @@ public class Workspace {
     "/admin/programs",
     "/admin/license",
     "/admin/sync",
+    "/admin/deactivate",
     "/admin/llm",
     "/auth/profile"
   })
@@ -299,7 +304,8 @@ public class Workspace {
   ObjectNode dispatch(HttpServletRequest req, String op, JsonNode b, RegistryLookup lookup) {
     var a = actor(req);
     int uid = id(a);
-    boolean licenseOp = op.equals("admin/license") || op.equals("admin/sync");
+    boolean licenseOp =
+        op.equals("admin/license") || op.equals("admin/sync") || op.equals("admin/deactivate");
     if (!licenseOp && !validLicense())
       throw new ApiException(HttpStatus.LOCKED, "Требуется лицензия");
     if (op.startsWith("admin/") && !a.path("admin").asBoolean())
@@ -345,15 +351,9 @@ public class Workspace {
             uid);
         out.set("llm", llm());
       }
-      case "admin/license", "admin/sync" -> {
+      case "admin/license", "admin/sync", "admin/deactivate" -> {
         if (op.equals("admin/license")) license.activate(text(b, "key"));
-        else
-          license.sync(
-              db.one(
-                      "select id from license_activations order by last_successful_sync desc nulls"
-                          + " last limit 1")
-                  .get("id")
-                  .asLong());
+        else license.refresh(0, op.equals("admin/sync") ? "sync" : "deactivate");
         out = view(a, obj().put("cursor", clock.cursor()));
         events.publishEvent(new Changes(obj().put("reset", true), obj(), out));
         return out;
@@ -376,6 +376,28 @@ public class Workspace {
     if (!a.path("admin").asBoolean()) out.remove("users");
     if (!changes.empty()) events.publishEvent(changes);
     return out;
+  }
+
+  @Scheduled(
+      initialDelayString = "${lawfirm.license-check-ms:30000}",
+      fixedDelayString = "${lawfirm.license-check-ms:300000}")
+  public void renewLicense() {
+    try {
+      tx.executeWithoutResult(
+          status -> {
+            boolean before = validLicense();
+            if (license.scheduledRefresh()) {
+              var next = license.status();
+              ObjectNode change = obj();
+              if (before && next.valid()) change.set("license", licenseJson(next));
+              else change.put("reset", true);
+              events.publishEvent(new Changes(change, obj(), obj()));
+            }
+          });
+    } catch (ApiException ex) {
+      org.slf4j.LoggerFactory.getLogger(Workspace.class)
+          .warn("Не удалось обновить лицензию. Повтор при следующей проверке.");
+    }
   }
 
   @Scheduled(

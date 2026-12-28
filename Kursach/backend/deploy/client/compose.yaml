@@ -1,0 +1,44 @@
+name: lexflow
+services:
+  db:
+    image: lexflow/db:3.0
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lexflow
+      POSTGRES_USER: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - keys:/run/lexflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lexflow && psql -U postgres -d lexflow -Atc 'SELECT count(*) FROM staff' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  app:
+    image: lexflow/app:3.0
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/lexflow
+      DB_USER: lexflow
+      LICENSE_MODE: ${LICENSE_MODE:-local}
+      LICENSE_URL: ${LICENSE_URL:-}
+      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
+    ports:
+      - "127.0.0.1:${LEXFLOW_PORT:-8080}:8080"
+    volumes:
+      - keys:/run/lexflow:ro
+      - identity:/var/lib/lexflow
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/auth/csrf"]
+      interval: 4s
+      timeout: 5s
+      retries: 30
+volumes:
+  pgdata:
+  keys:
+  identity:

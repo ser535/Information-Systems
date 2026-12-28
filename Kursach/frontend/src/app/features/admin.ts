@@ -130,10 +130,16 @@ export class Admin {
       this.s.note.set('Настройки сохранены');
     }
   }
+  get activeUsers() {
+    return this.s.data().users.filter(u => u.active).length;
+  }
   async license(op: string) {
+    if (op === 'deactivate' && !window.confirm('Освободить лицензию для переноса? Работа с делами остановится до новой активации. Данные сохранятся.')) return;
     if (await this.s.request('admin/' + op, op === 'license' ? { key: this.key.trim() } : {})) {
       this.key = '';
-      this.s.note.set(op === 'license' ? 'Лицензия активирована' : 'Состояние лицензии обновлено');
+      this.s.note.set(op === 'deactivate' ? 'Лицензия освобождена' :
+        !this.s.data().license.valid ? 'Лицензия недействительна' :
+        op === 'license' ? 'Лицензия активирована' : 'Состояние лицензии обновлено');
     }
   }
 }

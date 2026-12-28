@@ -1184,6 +1184,66 @@
         ]
       }
     },
+    "/admin/deactivate": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Status405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "502": {
+            "$ref": "#/components/responses/Status502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "tags": [
+          "ADMIN"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ]
+      }
+    },
     "/admin/sync": {
       "post": {
         "responses": {
@@ -2036,6 +2096,13 @@
               },
               "required": {
                 "type": "boolean"
+              },
+              "local": {
+                "type": "boolean"
+              },
+              "maxUsers": {
+                "type": "integer",
+                "minimum": 1
               },
               "offlineHours": {
                 "type": "integer"

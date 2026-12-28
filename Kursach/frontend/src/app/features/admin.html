@@ -4,10 +4,11 @@
   <button [class]="tab === t ? 'primary' : 'secondary'" (click)="select(t)">{{ t }}</button>
   }
 </div>
-} @if (tab === 'Сотрудники') {
+} @if (w.license.valid && tab === 'Сотрудники') {
 <section class="card">
   <div class="detail-head">
     <h2>Сотрудники</h2>
+    @if (w.license.maxUsers) { <span>Активных пользователей {{ activeUsers }} из {{ w.license.maxUsers }}</span> }
     <button class="primary" (click)="editUser()">Новый сотрудник</button>
   </div>
   <div class="table-wrap">
@@ -88,7 +89,7 @@
     </div>
   </form>
 </lf-modal>
-} } @if (tab === 'Правила') {
+} } @if (w.license.valid && tab === 'Правила') {
 <lf-builder #builder />
 @if (!builder.doc) {
 <section class="card">
@@ -151,7 +152,7 @@
   <p>Будет использовано значение по умолчанию · {{ format(r.type, defaults[r.type]) }}</p>
   <button class="danger" [disabled]="s.busy()" (click)="saveRule(r)">Подтвердить</button>
 </lf-modal>
-} } } @if (tab === 'Интеграции') {
+} } } @if (w.license.valid && tab === 'Интеграции') {
 <div class="grid admin-grid">
   <section class="card">
     <h2>Настройки LLM</h2>
@@ -206,7 +207,7 @@
     </p>
   </section>
 </div>
-} @if (tab === 'Лицензия') {
+} @if (!w.license.valid || tab === 'Лицензия') {
 <section class="card narrow">
   <div class="detail-head">
     <h2>Лицензия</h2>
@@ -215,20 +216,36 @@
       активация' }}
     </span>
   </div>
+  @if (w.license.maxUsers) {
+    <p>Активных пользователей {{ activeUsers }} из {{ w.license.maxUsers }}</p>
+    @if (activeUsers >= w.license.maxUsers) {
+      <p>Чтобы добавить сотрудника, освободите место или увеличьте лимит лицензии.</p>
+    }
+    <button class="secondary" [disabled]="s.busy()" (click)="license('deactivate')">Освободить лицензию для переноса</button>
+  }
   @if (w.license.until) {
   <p>Срок действия до {{ w.license.until | date: 'dd.MM.yyyy' }}</p>
   }
+  @if (w.license.local) {
+    <p>Локальная лицензия</p>
+    @if (w.license.sync) { <p>Активация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p> }
+  } @else {
   <p>Последняя синхронизация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p>
   <p>Автономная работа · {{ w.license.offlineHours }} ч.</p>
+  }
+  @if (!w.license.local || !w.license.valid) {
   <label>
     Ключ лицензии
-    <input [(ngModel)]="key" autocomplete="off" />
+    <input type="password" [(ngModel)]="key" autocomplete="off" />
   </label>
   <div class="action-row">
     <button class="primary" [disabled]="s.busy() || !key.trim()" (click)="license('license')">
       Активировать
     </button>
-    <button class="secondary" [disabled]="s.busy()" (click)="license('sync')">Синхронизировать</button>
+    @if (!w.license.local) {
+      <button class="secondary" [disabled]="s.busy()" (click)="license('sync')">Синхронизировать</button>
+    }
   </div>
+  }
 </section>
 } }

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+set +x
+umask 077
+cd "$(dirname "$0")"
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+command -v docker >/dev/null || fail "Установите Docker с Compose v2."
+if docker compose version >/dev/null 2>&1; then
+  tool=(docker compose)
+elif command -v docker-compose >/dev/null; then
+  tool=(docker-compose)
+else
+  fail "Нужен Docker Compose v2 с поддержкой up --wait."
+fi
+server=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null) || fail "Запустите Docker Engine и проверьте доступ."
+expected="linux/$(cat architecture)"
+[[ "$server" == "$expected" ]] || fail "У вас $server. Этот архив предназначен для $expected."
+run() { "${tool[@]}" -p "${LEXFLOW_PROJECT:-lexflow}" -f compose.yaml "$@"; }
+port=8080
+if [[ -f .lexflow-port ]]; then port=$(cat .lexflow-port); fi
+set_port() {
+  [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 )) || fail "Допустимый порт от 1 до 65535."
+  export LEXFLOW_PORT="$1"
+}
+set_port "$port"
+load_images() {
+  if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS
+  else shasum -a 256 -c SHA256SUMS; fi
+  docker load -i db.tar.gz
+  docker load -i app.tar.gz
+}
+ready() {
+  run up -d --wait --wait-timeout 160 || fail "Не удалось запустить LexFlow. Проверьте порт и ./lexflow logs."
+  printf 'LexFlow доступен по адресу http://127.0.0.1:%s\n' "$LEXFLOW_PORT"
+}
+install() {
+  read -r -p "Порт на этом компьютере [$port] " answer
+  set_port "${answer:-$port}"
+  load_images </dev/null
+  run up -d --wait --wait-timeout 160 db </dev/null
+  initialized=$(run exec -T db psql -qAt -U postgres -d lexflow -c "select exists(select from users)" </dev/null)
+  case "$initialized" in
+    t) echo "Используем существующую базу. Пароли и лицензия сохраняются." ;;
+    f)
+      IFS= read -rs -p 'Ключ лицензии: ' key; echo
+      [[ -n "$key" ]] || fail "Введите выданный ключ."
+      IFS= read -r -p 'Логин администратора: ' login
+      [[ -n "$login" ]] || fail "Логин не может быть пустым."
+      IFS= read -rs -p 'Пароль администратора (от 8 символов): ' pass; echo
+      IFS= read -rs -p 'Повторите пароль: ' confirm; echo
+      [[ "$pass" == "$confirm" ]] || fail "Пароли не совпадают. Повторите ./lexflow install."
+      [[ ${#pass} -ge 8 ]] || fail "Минимум 8 символов."
+      # Pass credentials over stdin, never through docker arguments or Compose files.
+      echo "Проверка ключа и создание администратора…"
+      if ! printf '%s\n' "$key" "$login" "$pass" | run run --rm -T --no-deps app setup 2>&1 |
+          awk '/^ru[.]itmo[.]lawfirm[.]api[.]ApiException: / {sub(/^[^:]*: /,""); print; next}
+               /^(Error response from daemon|docker: |exec |failed to )/ {print}'; then
+        fail "Активация не выполнена. Проверьте ключ, логин и пароль и повторите ./lexflow install."
+      fi
+      unset pass confirm login key ;;
+    *) fail "Не удалось проверить состояние установки." ;;
+  esac
+  printf '%s\n' "$LEXFLOW_PORT" > .lexflow-port
+  ready
+}
+case "${1:-install}" in
+  install) install ;;
+  start) ready ;;
+  stop) run stop ;;
+  status) run ps ;;
+  logs) run logs --tail=80 ;;
+  *) fail "Использование: ./lexflow {install|start|stop|status|logs}" ;;
+esac

@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+app=$PWD
+data=${LEXFLOW_ISSUER_DIR:-"$app/data"}
+jar=${LEXFLOW_LICENSE_JAR:-"$app/build/libs/lexflow-license-server.jar"}
+issuer() {
+  "$java" -jar "$jar" --data "$data" "$@"
+}
+if [[ "${1:-}" != status && "${1:-}" != stop ]]; then
+  if [[ ! -f "$jar" ]]; then echo "Соберите сервер командой ./gradlew bootJar" >&2; exit 1; fi
+  if [[ -x /usr/libexec/java_home ]]; then
+    java="$(/usr/libexec/java_home -v 21)/bin/java"
+  else
+    java=$(command -v java)
+  fi
+fi
+label=ru.lexflow.license
+domain=gui/$(id -u)
+running() { launchctl print "$domain/$label" > /dev/null 2>&1; }
+health() { curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8787/health; }
+start() {
+  issuer public-key > /dev/null
+  if ! running; then
+    plist="$data/$label.plist"
+    printf '%s\n' '<plist version="1.0"><dict/></plist>' > "$plist"
+    plutil -insert Label -string "$label" "$plist"
+    plutil -insert ProgramArguments -json '["-jar","--data","serve"]' "$plist"
+    plutil -insert ProgramArguments.0 -string "$java" "$plist"
+    plutil -insert ProgramArguments.2 -string "$jar" "$plist"
+    plutil -insert ProgramArguments.4 -string "$data" "$plist"
+    plutil -insert RunAtLoad -bool YES "$plist"
+    plutil -insert WorkingDirectory -string "$app" "$plist"
+    plutil -insert StandardOutPath -string "$data/server.log" "$plist"
+    plutil -insert StandardErrorPath -string "$data/server.log" "$plist"
+    launchctl bootstrap "$domain" "$data/$label.plist"
+  else
+    launchctl kickstart "$domain/$label"
+  fi
+  for i in {1..140}; do
+    if health >/dev/null 2>&1 && launchctl print "$domain/$label" | grep -q "pid = $(lsof -nP -t -iTCP:8787 -sTCP:LISTEN | head -1)$"; then
+      echo "Сервер лицензий работает на http://127.0.0.1:8787"
+      return
+    fi
+    sleep 0.25
+  done
+  echo "Сервер не ответил. Проверьте $data/server.log" >&2
+  return 1
+}
+case "${1:---help}" in
+  start) start ;;
+  stop) if running; then launchctl bootout "$domain/$label"; fi ;;
+  status) health; echo ;;
+  *) issuer "$@" ;;
+esac

@@ -128,7 +128,9 @@ export interface License {
   valid: boolean;
   sync: number;
   until: number;
-  offlineHours: number;
+  local?: boolean;
+  offlineHours?: number;
+  maxUsers?: number;
 }
 export interface Workspace {
   cursor?: string;

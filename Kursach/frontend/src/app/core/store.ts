@@ -86,6 +86,7 @@ export class Store {
       people: merge(current.people, update.people),
       rules: merge(current.rules, update.rules),
       programs: merge(current.programs, update.programs, update.removedPrograms),
+      license: update.license ?? current.license,
       llm: update.llm ?? current.llm,
       policy: update.policy ?? current.policy,
       custom: update.custom ?? current.custom,

@@ -1,6 +1,7 @@
 """Local-only contract checks. Requires a disposable initialized DB named lex_test_*."""
 import base64
 import glob
+import hashlib
 import os
 import secrets
 import subprocess as sp
@@ -29,8 +30,24 @@ def part(raw):
     return base64.urlsafe_b64encode(raw).rstrip(b'=')
 
 
-def jwt(key):
-    body=dict(iss='lawfirm-license',sub=key,aud='lawfirm',exp=int(time.time())+600)
+identity = set()
+nonces = set()
+
+def jwt(req):
+    identity.add((req['installationId'], req['publicKey']))
+    assert len(identity)==1 and req['nonce'] not in nonces
+    nonces.add(req['nonce'])
+    def digest(value):
+        return hashlib.sha256(value.encode()).hexdigest()
+    state='deactivated' if req['action']=='deactivate' else 'revoked' if mode=='revoked' else 'active'
+    body=dict(iss='lawfirm-license', sub=req['installationId'], aud='lawfirm',
+              exp=int(time.time())+259200, status=state, nonce=req['nonce'],
+              keyHash=digest(req['activationKey']),keyId=digest(req['publicKey']),maxUsers=4)
+    if mode=='wrong': body['sub']=str(uuid.uuid4())
+    if mode=='zero': body['maxUsers']=0
+    if mode=='lower': body['maxUsers']=2
+    if mode=='expired': body['exp']=int(time.time())-1
+    if mode=='replay': body['nonce']='other'
     msg=part(b'{"alg":"RS256"}')+b'.'+part(json.dumps(body).encode())
     sig=sp.check_output(['openssl','dgst','-sha256','-sign',pem],input=msg)
     return (msg+b'.'+part(sig)).decode()
@@ -44,9 +61,18 @@ class Handler(BaseHTTPRequestHandler):
         calls.append(self.path)
         data=self.rfile.read(int(self.headers['Content-Length']))
         code=200
-        if self.path=='/license':
-            key=json.loads(data)['activationKey']
-            response=dict(jwtToken=jwt(key) if key!='bad' else 'invalid')
+        if self.path.startswith('/license/'):
+            req=json.loads(data)
+            assert self.path=='/license/'+req['action']
+            assert set(req)=={'installationId','activationKey','nonce','action','timestamp','publicKey'}
+            with tempfile.TemporaryDirectory() as folder:
+                pubfile=folder+'/pub'
+                sigfile=folder+'/sig'
+                with open(pubfile,'wb') as f: f.write(base64.b64decode(req['publicKey']))
+                with open(sigfile,'wb') as f: f.write(base64.b64decode(self.headers['X-Installation-Signature']))
+                sp.check_output(['openssl','dgst','-sha256','-keyform','DER','-verify',pubfile,'-signature',sigfile],input=data)
+            response=dict(jwtToken=jwt(req) if req['activationKey']!='bad' else 'invalid')
+            if mode=='offline': code=503
         elif self.path=='/registry':
             assert set(json.loads(data))=={'opponent','protectedClients'}
             if mode=='wait':
@@ -103,7 +129,35 @@ def check():
     age()
     m.call('persons',expected=(423,))
     assert a.call('admin/sync',{})['license']['valid']
-    print('OK 423, invalid JWT, activation, offline threshold, recovery')
+    for mode in ('wrong','expired','replay','zero','offline'):
+        a.call('admin/sync',{},(502,))
+        assert m.call('workspace')['license']['maxUsers']==4
+    mode='ok'
+    second=Client('admin','admin123')
+    def add(i):
+        return (a,second)[i].call('admin/users',dict(name='Seat',login=tag+str(i),password='seatPass1'),(200,409))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results=list(pool.map(add,[0,1]))
+    assert sum('users' in r for r in results)==1
+    seat=next(u for u in a.call('workspace')['users'] if u['login'].startswith(tag))
+    def toggle(active, revision,expected):
+        a.call('admin/users',dict(id=seat['id'],revision=revision,active=active,admin=False), (expected,))
+    mode='lower'
+    assert a.call('admin/sync',{})['license']['maxUsers']==2
+    toggle(False,seat['revision'],200)
+    toggle(True,seat['revision']+1,409)
+    mode='ok'
+    a.call('admin/sync',{})
+    toggle(True,seat['revision']+1,200)
+    mode='revoked'
+    assert not a.call('admin/sync',{})['license']['valid']
+    m.call('persons',expected=(423,))
+    mode='ok'
+    assert a.call('admin/license',dict(key=tag))['license']['valid']
+    m.call('admin/deactivate',{},(403,))
+    assert not a.call('admin/deactivate',{})['license']['valid']
+    assert a.call('admin/license',dict(key=tag))['license']['valid']
+    print('OK signed requests, invalid JWT, 72h, concurrent seats, downgrade, revoke, transfer')
 
     person=dict(name='Company '+tag,kind='company',roles=['opponent'])
     pid=m.call('persons',dict(person=person,confirmNew=True))['savedPersonId']
@@ -164,14 +218,66 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),H
     env=dict(os.environ, DB_URL=url, DB_USER=os.environ['PGUSER'], DB_PASSWORD=os.environ['PGPASSWORD'],
              SERVER_PORT='4386',SERVER_ADDRESS='127.0.0.1',
              SETTINGS_KEY=base64.b64encode(os.urandom(32)).decode(),LICENSE_REQUIRED='true',
-             LICENSE_URL=origin+'/license', LICENSE_PUBLIC_KEY=base64.b64encode(pub).decode(),
+             LICENSE_IDENTITY_DIR=tmp+'/identity',LICENSE_URL=origin+'/license', LICENSE_PUBLIC_KEY=base64.b64encode(pub).decode(),
              AFFILIATION_URL=origin+'/registry',AFFILIATION_TOKEN='',GIGACHAT_SCOPE='GIGACHAT_API_PERS')
     jar=next(x for x in glob.glob('build/libs/*.jar') if not x.endswith('-plain.jar'))
+    if os.environ.get('CHECK_SETUP')=='true':
+        def counts():
+            return sp.check_output(['psql','-XAt','-c','select (select count(*) from users),(select count(*) from license_activations)']).strip()
+        assert counts()==b'0|0'
+        setup=dict(env, LEXFLOW_SETUP='true', LEXFLOW_ADMIN_LOGIN='admin',
+                   LEXFLOW_ADMIN_PASSWORD=secrets.token_urlsafe(16), LEXFLOW_SETUP_KEY='bad')
+        assert sp.run(['java','-jar',jar],env=setup).returncode!=0
+        assert counts()==b'0|0'
+        setup['LEXFLOW_SETUP_KEY']=tag
+        sp.run(['java','-jar',jar],env=setup,check=True)
+        assert counts()==b'1|1'
+        print('OK online bootstrap, rollback and identity reuse')
+        raise SystemExit(0)
     age()
     server=sp.Popen(['java','-jar',jar,'--lawfirm.gigachat-oauth='+origin+'/oauth',
                      '--lawfirm.gigachat-base='+origin+'/v1'],env=env)
     try:
         check()
+        server.terminate()
+        server.wait(timeout=20)
+        before=len(nonces)
+        server=sp.Popen(['java','-jar',jar,'--lawfirm.license-check-ms=1000'],env=env)
+        for _ in range(90):
+            try:
+                urlopen(BASE+'/auth/csrf',timeout=1).close()
+                break
+            except OSError:
+                time.sleep(.25)
+        assert Client('admin','admin123').state['license']['valid']
+        assert len(nonces)==before
+        sp.run(['psql','-X','-v','ON_ERROR_STOP=1','-c',
+                "update license_activations set last_successful_sync=now()-interval '6 hours'"],check=True)
+        for _ in range(40):
+            if len(nonces)>before:
+                break
+            time.sleep(.2)
+        time.sleep(1.3)
+        assert len(nonces)==before+1 and calls[-1]=='/license/sync'
+        assert Client('admin','admin123').state['license']['valid']
+        print('OK restart preserves identity, scheduled sync after 6h only')
+        server.terminate()
+        server.wait(timeout=20)
+        os.rename(tmp+'/identity/identity',tmp+'/backup')
+        server=sp.Popen(['java','-jar',jar],env=env)
+        for _ in range(90):
+            try:
+                urlopen(BASE+'/auth/csrf',timeout=1).close()
+                break
+            except OSError:
+                time.sleep(.25)
+        admin=Client('admin','admin123')
+        assert not admin.state['license']['valid']
+        admin.call('admin/license',dict(key=tag),(503,))
+        assert not os.path.exists(tmp+'/identity/identity')
+        os.rename(tmp+'/backup',tmp+'/identity/identity')
+        assert admin.call('workspace')['license']['valid']
+        print('OK missing identity fails closed, 503, restore')
     finally:
         release.set()
         server.terminate()

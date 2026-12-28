@@ -17,7 +17,10 @@ class Directory {
   final Data db;
   final PasswordEncoder encoder;
 
-  Directory(Data db, PasswordEncoder encoder) {
+  private final ru.itmo.lawfirm.service.LicenseService licenses;
+
+  Directory(Data db, PasswordEncoder encoder, ru.itmo.lawfirm.service.LicenseService licenses) {
+    this.licenses = licenses;
     this.db = db;
     this.encoder = encoder;
   }
@@ -56,6 +59,24 @@ class Directory {
 
   int staff(JsonNode b, int actor) {
     int key = id(b);
+    licenses.lock();
+    var status = licenses.status();
+    if (status.required() && !status.valid())
+      throw new ApiException(HttpStatus.LOCKED, "Требуется лицензия");
+    boolean grows =
+        key == 0
+            || (b.path("active").asBoolean()
+                && !db.one("select is_active from users where id=?", key)
+                    .path("is_active")
+                    .asBoolean());
+    if (grows
+        && status.maxUsers() != null
+        && db.sql.queryForObject("select count(*) from users where is_active", Long.class)
+            >= status.maxUsers())
+      throw ApiException.conflict(
+          "Достигнут лимит активных пользователей по лицензии ("
+              + status.maxUsers()
+              + "). Отключите ненужную учётную запись.");
     require(key != actor, "Нельзя изменить свой доступ");
     if (key == 0) {
       require(!text(b, "name").isEmpty(), "Укажите имя");

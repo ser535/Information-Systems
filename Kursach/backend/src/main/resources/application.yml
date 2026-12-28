@@ -32,3 +32,4 @@ lawfirm:
   license-public-key: ${LICENSE_PUBLIC_KEY:}
   license-issuer: ${LICENSE_ISSUER:lawfirm-license}
   license-audience: ${LICENSE_AUDIENCE:lawfirm}
+  identity-dir: ${LICENSE_IDENTITY_DIR:}

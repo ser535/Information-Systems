@@ -141,7 +141,7 @@ final class Commands {
           case "admin/rules" -> Rule.class;
           case "admin/license" -> License.class;
           case "admin/llm" -> Llm.class;
-          case "admin/sync", "admin/expire" -> Empty.class;
+          case "admin/sync", "admin/deactivate", "admin/expire" -> Empty.class;
           default -> throw ApiException.missing("Нет операции");
         };
     ObjectNode b;
