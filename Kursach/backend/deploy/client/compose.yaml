@@ -1,7 +1,8 @@
 name: lexflow
 services:
   db:
-    image: lexflow/db:3.0
+    image: lexflow/db:3.1-${LEXFLOW_ARCH:?Run ./lexflow}
+    platform: linux/${LEXFLOW_ARCH:?Run ./lexflow}
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -16,15 +17,14 @@ services:
       timeout: 5s
       retries: 40
   app:
-    image: lexflow/app:3.0
+    image: lexflow/app:3.1-${LEXFLOW_ARCH:?Run ./lexflow}
+    platform: linux/${LEXFLOW_ARCH:?Run ./lexflow}
     pull_policy: never
     restart: unless-stopped
     environment:
       DB_URL: jdbc:postgresql://db:5432/lexflow
       DB_USER: lexflow
-      LICENSE_MODE: ${LICENSE_MODE:-local}
-      LICENSE_URL: ${LICENSE_URL:-}
-      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
+      LICENSE_URL: ${LICENSE_URL:-http://host.docker.internal:8787/api/v1/licenses}
     ports:
       - "127.0.0.1:${LEXFLOW_PORT:-8080}:8080"
     volumes:

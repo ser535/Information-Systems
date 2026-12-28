@@ -23,13 +23,6 @@ public class LicenseService {
   private final ObjectMapper json;
   private final String publicKey, issuer, audience;
   private final boolean required;
-  // Temporary, explicit offline delivery mode. No local fallback for remote licensing.
-  private final String localDigest;
-  private static final String LOCAL_SLOT = "lexflow-local-v1";
-
-  public boolean localMode() {
-    return !localDigest.isEmpty();
-  }
 
   private static String digest(String key) {
     try {
@@ -39,18 +32,6 @@ public class LicenseService {
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private LicenseActivation activateLocal(String key) {
-    if (!MessageDigest.isEqual(
-        localDigest.getBytes(StandardCharsets.US_ASCII),
-        digest(key).getBytes(StandardCharsets.US_ASCII)))
-      throw ApiException.bad("Неверный ключ лицензии");
-    var row = licenses.findByActivationKey(LOCAL_SLOT).orElseGet(LicenseActivation::new);
-    row.activationKey = LOCAL_SLOT;
-    row.jwtToken = digest(LOCAL_SLOT + ":" + localDigest);
-    row.lastSuccessfulSync = Instant.now();
-    return licenses.saveAndFlush(row);
   }
 
   private final EntityManager em;
@@ -65,8 +46,7 @@ public class LicenseService {
       @Value("${lawfirm.license-public-key}") String publicKey,
       @Value("${lawfirm.license-issuer}") String issuer,
       @Value("${lawfirm.license-audience}") String audience,
-      @Value("${lawfirm.license-required}") boolean required,
-      @Value("${lawfirm.local-license-digest:}") String localDigest) {
+      @Value("${lawfirm.license-required}") boolean required) {
     this.licenses = licenses;
     this.client = client;
     this.json = json;
@@ -75,10 +55,7 @@ public class LicenseService {
     this.publicKey = publicKey;
     this.issuer = issuer;
     this.audience = audience;
-    this.localDigest = localDigest;
-    if (!localDigest.isEmpty() && !localDigest.matches("[a-f0-9]{64}"))
-      throw new IllegalStateException("Некорректная конфигурация лицензии");
-    this.required = required || localMode();
+    this.required = required;
   }
 
   public record Status(
@@ -89,11 +66,12 @@ public class LicenseService {
   }
 
   private LicenseActivation current() {
+    // Only signed-token candidates can represent an installation. Earlier deliveries
+    // stored a non-JWT marker and must activate online before creating an identity.
     return em.createQuery(
-            "select a from LicenseActivation a where a.activationKey <> :slot and a.jwtToken is not"
-                + " null order by a.lastSuccessfulSync desc nulls last,a.id desc",
+            "select a from LicenseActivation a where a.jwtToken like '%.%.%'"
+                + " order by a.lastSuccessfulSync desc nulls last,a.id desc",
             LicenseActivation.class)
-        .setParameter("slot", LOCAL_SLOT)
         .setMaxResults(1)
         .getResultStream()
         .findFirst()
@@ -102,11 +80,8 @@ public class LicenseService {
 
   @Transactional
   public LicenseActivation activate(String activationKey) {
-    if (activationKey == null
-        || activationKey.isBlank()
-        || activationKey.length() > 32
-        || LOCAL_SLOT.equals(activationKey)) throw ApiException.bad("Проверьте ключ лицензии");
-    if (localMode()) return activateLocal(activationKey);
+    if (activationKey == null || !activationKey.matches("[a-zA-Z0-9_-]{1,32}"))
+      throw ApiException.bad("Проверьте ключ лицензии");
     lock();
     var old = current();
     installation.load(old == null);
@@ -122,7 +97,6 @@ public class LicenseService {
 
   @Transactional
   public LicenseActivation refresh(long id, String action) {
-    if (localMode()) throw ApiException.conflict("Локальная лицензия не требует синхронизации");
     lock();
     var row = current();
     if (row == null || (id != 0 && row.id != id))
@@ -143,9 +117,8 @@ public class LicenseService {
 
     em.createQuery(
             "update LicenseActivation a set a.jwtToken=null where a.activationKey<>:key and"
-                + " a.activationKey<>:slot and a.jwtToken is not null")
+                + " a.jwtToken is not null")
         .setParameter("key", row.activationKey)
-        .setParameter("slot", LOCAL_SLOT)
         .executeUpdate();
     row.jwtToken = reply.token();
     row.lastSuccessfulSync = "active".equals(state) ? now : null;
@@ -154,7 +127,7 @@ public class LicenseService {
 
   @Transactional
   public boolean scheduledRefresh() {
-    if (!required || localMode()) return false;
+    if (!required) return false;
     lock();
     var row = current();
     if (row == null || row.lastSuccessfulSync == null) return false;
@@ -170,14 +143,6 @@ public class LicenseService {
 
   @Transactional(readOnly = true)
   public Status status() {
-    if (localMode()) {
-      var local =
-          licenses
-              .findByActivationKey(LOCAL_SLOT)
-              .filter(row -> digest(LOCAL_SLOT + ":" + localDigest).equals(row.jwtToken));
-      return new Status(
-          true, local.isPresent(), local.map(row -> row.lastSuccessfulSync).orElse(null), null);
-    }
     if (!required) return new Status(false, false, null, null);
     var row = current();
     Instant now = Instant.now();

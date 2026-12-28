@@ -13,8 +13,10 @@ else
   fail "Нужен Docker Compose v2 с поддержкой up --wait."
 fi
 server=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null) || fail "Запустите Docker Engine и проверьте доступ."
-expected="linux/$(cat architecture)"
-[[ "$server" == "$expected" ]] || fail "У вас $server. Этот архив предназначен для $expected."
+LEXFLOW_ARCH=$(cat architecture)
+export LEXFLOW_ARCH
+expected="linux/$LEXFLOW_ARCH"
+[[ "$server" == "$expected" || ( "$server" == linux/* && "${LEXFLOW_EMULATE:-0}" == 1 ) ]] || fail "У вас $server. Этот архив предназначен для $expected."
 run() { "${tool[@]}" -p "${LEXFLOW_PROJECT:-lexflow}" -f compose.yaml "$@"; }
 port=8080
 if [[ -f .lexflow-port ]]; then port=$(cat .lexflow-port); fi
@@ -30,7 +32,7 @@ load_images() {
   docker load -i app.tar.gz
 }
 ready() {
-  run up -d --wait --wait-timeout 160 || fail "Не удалось запустить LexFlow. Проверьте порт и ./lexflow logs."
+  run up -d --wait --wait-timeout 240 || fail "Не удалось запустить LexFlow. Проверьте порт и ./lexflow logs."
   printf 'LexFlow доступен по адресу http://127.0.0.1:%s\n' "$LEXFLOW_PORT"
 }
 install() {
@@ -40,7 +42,7 @@ install() {
   run up -d --wait --wait-timeout 160 db </dev/null
   initialized=$(run exec -T db psql -qAt -U postgres -d lexflow -c "select exists(select from users)" </dev/null)
   case "$initialized" in
-    t) echo "Используем существующую базу. Пароли и лицензия сохраняются." ;;
+    t) echo "Используем существующую базу. При переходе с версии 3.0 войдите как администратор и активируйте лицензию." ;;
     f)
       IFS= read -rs -p 'Ключ лицензии: ' key; echo
       [[ -n "$key" ]] || fail "Введите выданный ключ."

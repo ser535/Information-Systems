@@ -54,13 +54,6 @@ class LiveConfig implements WebMvcConfigurer {
                           "Установка уже выполнена. Используйте запуск.");
                     return;
                   }
-                  if (setup || (licenses.status().required() && !licenses.localMode())) {
-                    if (!licenses.status().required())
-                      throw new IllegalStateException("Лицензирование не настроено");
-                    licenses.activate(env.getProperty("LEXFLOW_SETUP_KEY", ""));
-                  } else if (licenses.localMode()) {
-                    throw new IllegalStateException("Сначала выполните ./lexflow install");
-                  }
                   var login = env.getProperty("LEXFLOW_ADMIN_LOGIN", "");
                   var password = env.getProperty("LEXFLOW_ADMIN_PASSWORD", "");
                   if (login.isBlank() || password.isBlank())
@@ -72,6 +65,14 @@ class LiveConfig implements WebMvcConfigurer {
                           .put("password", password)
                           .put("name", "Администратор")
                           .put("admin", true);
+                  // Validate the credentials before binding the license on the issuer.
+                  Directory.login(admin);
+                  Directory.validatePassword(password);
+                  if (licenses.status().required()) {
+                    licenses.activate(env.getProperty("LEXFLOW_SETUP_KEY", "").strip());
+                  } else if (setup) {
+                    throw new IllegalStateException("Лицензирование не настроено");
+                  }
                   int id = directory.staff(admin, -1);
                   db.one("select id from staff where id=? and admin and active", id);
                 });

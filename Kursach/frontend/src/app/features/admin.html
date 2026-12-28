@@ -232,14 +232,11 @@
   @if (w.license.until) {
   <p>Срок действия до {{ w.license.until | date: 'dd.MM.yyyy' }}</p>
   }
-  @if (w.license.local) {
-    <p>Локальная лицензия</p>
-    @if (w.license.sync) { <p>Активация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p> }
-  } @else {
-  <p>Последняя синхронизация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p>
-  <p>Автономная работа · {{ w.license.offlineHours }} ч.</p>
+  @if (w.license.required !== false) {
+  @if (w.license.sync) {
+    <p>Последняя синхронизация · {{ w.license.sync | date: 'dd.MM.yyyy, HH:mm' }}</p>
+    <p>Автономная работа · до {{ w.license.offlineHours }} ч.</p>
   }
-  @if (!w.license.local || !w.license.valid) {
   <label>
     Ключ лицензии
     <input type="password" [(ngModel)]="key" autocomplete="off" />
@@ -248,9 +245,7 @@
     <button class="primary" [disabled]="s.busy() || !key.trim()" (click)="license('license')">
       Активировать
     </button>
-    @if (!w.license.local) {
-      <button class="secondary" [disabled]="s.busy()" (click)="license('sync')">Синхронизировать</button>
-    }
+    <button class="secondary" [disabled]="s.busy()" (click)="license('sync')">Синхронизировать</button>
   </div>
   }
 </section>

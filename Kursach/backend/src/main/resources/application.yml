@@ -28,7 +28,7 @@ lawfirm:
   affiliation-token: ${AFFILIATION_TOKEN:}
   settings-key: ${SETTINGS_KEY:}
   expire-delay-ms: ${EXPIRE_DELAY_MS:60000}
-  license-required: ${LICENSE_REQUIRED:false}
+  license-required: ${LICENSE_REQUIRED:true}
   license-url: ${LICENSE_URL:}
   license-public-key: ${LICENSE_PUBLIC_KEY:}
   license-issuer: ${LICENSE_ISSUER:lawfirm-license}

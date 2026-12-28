@@ -31,10 +31,14 @@ class Directory {
     return l;
   }
 
-  byte[] hash(String pwd) {
+  static void validatePassword(String pwd) {
     require(
         pwd.length() >= 8 && !pwd.isBlank() && pwd.getBytes(StandardCharsets.UTF_8).length <= 72,
         "Пароль от 8 символов до 72 байт");
+  }
+
+  byte[] hash(String pwd) {
+    validatePassword(pwd);
     return encoder.encode(pwd).getBytes(StandardCharsets.UTF_8);
   }
 

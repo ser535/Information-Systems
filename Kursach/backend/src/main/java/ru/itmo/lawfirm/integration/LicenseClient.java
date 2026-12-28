@@ -32,9 +32,14 @@ public class LicenseClient {
       throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Сервис лицензирования не настроен");
     try {
       var uri = URI.create(url + "/" + action);
-      if (!"https".equals(uri.getScheme())
-          && !("http".equals(uri.getScheme()) && "127.0.0.1".equals(uri.getHost())))
-        throw unavailable();
+      boolean loopback = "http".equals(uri.getScheme()) && "127.0.0.1".equals(uri.getHost());
+      boolean dockerHost = url.equals("http://host.docker.internal:8787/api/v1/licenses");
+      if (uri.getHost() == null
+          || uri.getRawUserInfo() != null
+          || uri.getRawQuery() != null
+          || uri.getRawFragment() != null
+          || !("https".equals(uri.getScheme()) || loopback || dockerHost))
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Проверьте адрес сервера лицензий");
       var nonce = UUID.randomUUID().toString();
       byte[] data =
           json.writeValueAsBytes(
@@ -60,10 +65,20 @@ public class LicenseClient {
               .build();
       var response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
       try (var stream = response.body()) {
-        if (response.statusCode() != 200) throw unavailable();
         byte[] bytes = stream.readNBytes(16385);
         if (bytes.length > 16384) throw unavailable();
-        String token = json.readTree(bytes).path("jwtToken").asText();
+        var body = json.readTree(bytes);
+        if (response.statusCode() != 200) {
+          String error = body.path("error").asText();
+          if (response.statusCode() == 403 && error.equals("invalid_license"))
+            throw ApiException.bad("Неверный ключ лицензии");
+          if (response.statusCode() == 409 && error.equals("already_bound"))
+            throw ApiException.conflict("Лицензия уже привязана к другой установке");
+          if (response.statusCode() == 400 && error.equals("clock_skew"))
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Проверьте системное время");
+          throw unavailable();
+        }
+        String token = body.path("jwtToken").asText();
         if (token.isBlank()) throw unavailable();
         return new Reply(token, nonce);
       }

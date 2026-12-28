@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LexFlow",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "description": "Сессия JSESSIONID. Для POST передавайте токен из cookie XSRF-TOKEN в X-XSRF-TOKEN. GET /api/auth/csrf выдаёт токен. WebSocket /api/events?cursor=... принимает тот же Origin и сессию. Сервер возвращает Ready или Workspace при открытии и Event после подтверждения транзакции. При восстановлении лицензии возможен новый снимок."
   },
   "servers": [
@@ -1147,6 +1147,9 @@
           "405": {
             "$ref": "#/components/responses/Status405"
           },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
           "415": {
             "$ref": "#/components/responses/Status415"
           },
@@ -2096,9 +2099,6 @@
                 "type": "boolean"
               },
               "required": {
-                "type": "boolean"
-              },
-              "local": {
                 "type": "boolean"
               },
               "maxUsers": {

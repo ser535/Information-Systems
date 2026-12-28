@@ -128,7 +128,6 @@ export interface License {
   valid: boolean;
   sync: number;
   until: number;
-  local?: boolean;
   offlineHours?: number;
   maxUsers?: number;
 }

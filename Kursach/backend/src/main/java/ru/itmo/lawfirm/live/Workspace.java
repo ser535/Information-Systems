@@ -144,7 +144,6 @@ public class Workspace {
     boolean valid = !s.required() || s.valid();
     var lic = obj().put("valid", valid).put("required", s.required()).put("offlineHours", 72);
     if (s.maxUsers() != null) lic.put("maxUsers", s.maxUsers());
-    if (license.localMode()) lic.put("local", true).remove("offlineHours");
     if (s.lastSuccessfulSync() != null) lic.put("sync", s.lastSuccessfulSync().toEpochMilli());
     return lic;
   }

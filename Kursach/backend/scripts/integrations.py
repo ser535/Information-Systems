@@ -73,6 +73,10 @@ class Handler(BaseHTTPRequestHandler):
                 sp.check_output(['openssl','dgst','-sha256','-keyform','DER','-verify',pubfile,'-signature',sigfile],input=data)
             response=dict(jwtToken=jwt(req) if req['activationKey']!='bad' else 'invalid')
             if mode=='offline': code=503
+            if req['activationKey']=='unknown':
+                code, response=403, dict(error='invalid_license')
+            if req['activationKey']=='occupied':
+                code, response=409, dict(error='already_bound')
         elif self.path=='/registry':
             assert set(json.loads(data))=={'opponent','protectedClients'}
             if mode=='wait':
@@ -123,6 +127,8 @@ def check():
     m.call('persons',expected=(423,))
     a.call('admin/preview',{},(423,))
     m.call('admin/license',dict(key=tag),(403,))
+    a.call('admin/license',dict(key='unknown'),(400,))
+    a.call('admin/license',dict(key='occupied'),(409,))
     a.call('admin/license',dict(key='bad'),(502,))
     assert a.call('admin/license',dict(key=tag))['license']['valid']
     assert m.call('workspace')['cases']
@@ -227,6 +233,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),H
         assert counts()==b'0|0'
         setup=dict(env, LEXFLOW_SETUP='true', LEXFLOW_ADMIN_LOGIN='admin',
                    LEXFLOW_ADMIN_PASSWORD=secrets.token_urlsafe(16), LEXFLOW_SETUP_KEY='bad')
+        invalid=dict(setup, LEXFLOW_ADMIN_LOGIN='bad login', LEXFLOW_SETUP_KEY=tag)
+        assert sp.run(['java','-jar',jar],env=invalid).returncode!=0
+        assert not calls and counts()==b'0|0'
         assert sp.run(['java','-jar',jar],env=setup).returncode!=0
         assert counts()==b'0|0'
         setup['LEXFLOW_SETUP_KEY']=tag
@@ -234,7 +243,10 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),H
         assert counts()==b'1|1'
         print('OK online bootstrap, rollback and identity reuse')
         raise SystemExit(0)
-    age()
+    # A previous installation with only a digest has no signed license or identity.
+    sp.run(['psql','-X','-v','ON_ERROR_STOP=1','-c',
+            "insert into license_activations(activation_key,jwt_token,last_successful_sync) "
+            "values ('previous-version',repeat('a',64),now())"],check=True)
     server=sp.Popen(['java','-jar',jar,'--lawfirm.gigachat-oauth='+origin+'/oauth',
                      '--lawfirm.gigachat-base='+origin+'/v1'],env=env)
     try:
