@@ -31,7 +31,7 @@
 | Путь после /api | Поля JSON и результат |
 |---|---|
 | /auth/login | login, password. При успехе сессия и Workspace |
-| /auth/profile | login, currentPassword, необязательный newPassword. Обновить только текущую учётную запись, вернуть актуальный me и завершить остальные сеансы. Неверный текущий пароль — 400, занятый логин — 409 |
+| /auth/profile | login, currentPassword, необязательные name и newPassword. Обновить только текущую учётную запись, вернуть актуальный me и завершить остальные сеансы. Неверный текущий пароль — 400, занятый логин — 409 |
 | /auth/logout | Пустой объект, завершение сессии |
 | /persons | person, confirmNew. id=0 для создания, роли client, opponent, agent. Вернуть savedPersonId для автоматического выбора в исходной форме. Не обнулять процент при добавлении роли |
 | /cases | id при изменении, client, opponent, description, confirmNew. При создании вернуть createdCaseId |

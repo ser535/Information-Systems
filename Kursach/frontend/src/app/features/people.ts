@@ -1,3 +1,5 @@
+import { Draft, DraftBar } from '../shared/draft';
+import { Sorting, SortHeader } from '../shared/controls';
 import { kinds } from '../core/program';
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,10 +9,16 @@ import { Person, roles, Role, emptyPerson, matches } from '../core/model';
 import { Modal } from '../shared/ui';
 @Component({
   selector: 'lf-people',
-  imports: [FormsModule, RouterLink, Modal],
+  imports: [DraftBar, SortHeader, FormsModule, RouterLink, Modal],
   templateUrl: './people.html',
 })
 export class People {
+  sort = new Sorting<import("../core/model").Person>([
+    p => p.name,
+    p => p.phone || p.email,
+    p => p.roles.map(r => this.roles[r]).join(', '),
+    p => p.percent
+  ]);
   readonly kinds = kinds;
   s = inject(Store);
   inline = input<AddPerson>();
@@ -21,6 +29,9 @@ export class People {
     if (/^\d{10}(\d{2})?$/.test(request.query)) {
       p.kind = request.query.length === 12 ? 'person' : 'company';
       p.inn = request.query;
+    } else if (/^\d{13}$/.test(request.query)) {
+      p.kind = 'company';
+      p.ogrn = request.query;
     } else if (request.query.includes('@')) p.email = request.query;
     else if (/^[+0-9 ()-]{5,32}$/.test(request.query)) p.phone = request.query;
     else p.name = request.query;
@@ -51,6 +62,12 @@ export class People {
       ? this.s.data().people.find((p) => p.id === d.id && p.version !== d.version)
       : undefined;
   }
+  local!: Draft<Person>;
+  duplicate(p: Person, key: 'inn' | 'ogrn') {
+    const length = key === 'ogrn' ? 13 : p.kind === 'company' ? 10 : 12;
+    if (p[key]?.length !== length || (key === 'ogrn' && p.kind !== 'company')) return;
+    return this.s.data().people.find(x => x.id !== p.id && x[key] === p[key]);
+  }
   get hard() {
     return this.s.matches().some((x) => x.hard);
   }
@@ -65,6 +82,8 @@ export class People {
     const draft = structuredClone(p);
     const role = this.inline()?.role || (!p.id && this.role);
     if (role && !draft.roles.includes(role)) this.toggle(draft, role);
+    this.local = new Draft(this.s, 'person:' + (p.id || this.inline()?.role || 'new'),
+      () => draft, data => { Object.assign(draft, data); this.reset(); });
     this.draft.set(draft);
   }
   existing(id: number) {
@@ -72,6 +91,7 @@ export class People {
     const request = this.inline();
     if (!p) return;
     if (request && p.roles.includes(request.role)) {
+      this.local.finish();
       this.close();
       request.select(p.id);
       return;
@@ -108,6 +128,7 @@ export class People {
     if (this.inline()) this.s.adding.set(null);
   }
   async save(p: Person) {
+    if (this.duplicate(p, 'inn') || this.duplicate(p, 'ogrn')) return;
     const person = {
       ...p,
       name: p.name.trim(),
@@ -117,6 +138,7 @@ export class People {
     };
     const w = await this.s.request('persons', { person, confirmNew: this.confirmed });
     if (w) {
+      this.local.finish();
       const request = this.inline();
       if (request && w.savedPersonId) {
         this.close();

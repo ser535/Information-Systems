@@ -11,7 +11,7 @@ async function login(p: Page, user: string) {
   await p.getByLabel('Логин').fill(user);
   await p.getByLabel('Пароль').fill(user === 'admin' ? 'admin123' : 'manager123');
   await btn(p, 'Войти').click();
-  await expect(p.getByText('Подключено')).toBeVisible();
+  await expect(p.getByTitle('Подключено')).toBeVisible();
 }
 async function post(p: Page, path: string, data: any, status = 200) {
   const token = (await p.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')!.value;
@@ -35,7 +35,7 @@ test('Два юриста, WebSocket, сохранение черновика и
     m = w.cases.find((x: any) => x.id === key);
   for (const p of [a, b]) {
     await p.goto('/cases/' + key);
-    await expect(p.getByText('Подключено')).toBeVisible();
+    await expect(p.getByTitle('Подключено')).toBeVisible();
     await btn(p, 'Изменить дело').click();
     await expect(p.getByLabel('Описание дела')).toBeVisible();
     if (await p.getByLabel('Подтверждаю изменение').count())
@@ -179,7 +179,7 @@ test('Ввод ИНН физлица, повторное подключение 
   }
   await expect(dlg).toHaveCount(0);
   await p.reload();
-  await expect(p.getByText('Подключено')).toBeVisible();
+  await expect(p.getByTitle('Подключено')).toBeVisible();
   await p.getByRole('searchbox').fill(inn);
   await expect(p.locator('tbody')).toContainText('ИНН ' + inn);
 });

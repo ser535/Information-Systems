@@ -1,8 +1,12 @@
 <button type="button" class="secondary" (click)="open()">Профиль</button>
 @if (visible()) {
   <lf-modal heading="Мой профиль" (dismiss)="close()">
-    <p>{{ s.data().me.name }} · {{ s.data().me.admin ? 'Администратор' : 'Менеджер' }}</p>
+    <p>Роль: {{ s.data().me.admin ? 'Администратор' : 'Менеджер' }}</p>
     <form #f="ngForm" (ngSubmit)="save()">
+      <label>
+        Имя
+        <input name="name" required maxlength="255" autocomplete="name" [(ngModel)]="name" />
+      </label>
       <label>
         Логин
         <input
@@ -16,37 +20,43 @@
       </label>
       <label>
         Текущий пароль
-        <input
+        <lf-secret #secret558>
+<input
           name="current"
-          type="password"
+          [type]="secret558.visible() ? 'text' : 'password'"
           required
           autocomplete="current-password"
           [(ngModel)]="current"
         />
+</lf-secret>
       </label>
-      <p class="muted">Чтобы изменить только логин, оставьте новый пароль пустым.</p>
+      <p class="muted">Чтобы изменить имя или логин без смены пароля, оставьте новый пароль пустым.</p>
       <label>
         Новый пароль
-        <input
+        <lf-secret #secret864>
+<input
           name="next"
-          type="password"
+          [type]="secret864.visible() ? 'text' : 'password'"
           autocomplete="new-password"
           minlength="8"
           maxlength="72"
           placeholder="От 8 символов"
           [(ngModel)]="next"
         />
+</lf-secret>
       </label>
       @if (next || repeat) {
         <label>
           Повторите новый пароль
-          <input
-            type="password"
+          <lf-secret #secret1187>
+<input
+            [type]="secret1187.visible() ? 'text' : 'password'"
             name="repeat"
             autocomplete="new-password"
             required
             [(ngModel)]="repeat"
           />
+</lf-secret>
         </label>
         @if (next.length < 8) {
           <small class="red">Минимум 8 символов</small>
@@ -58,7 +68,7 @@
         <button type="button" class="secondary" (click)="close()">Отмена</button>
         <button
           class="primary"
-          [disabled]="s.busy() || f.invalid || !login.trim() || unchanged || next !== repeat"
+          [disabled]="s.busy() || f.invalid || !name.trim() || !login.trim() || unchanged || next !== repeat"
         >
           Сохранить
         </button>

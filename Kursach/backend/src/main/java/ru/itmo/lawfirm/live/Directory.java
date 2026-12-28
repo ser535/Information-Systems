@@ -48,11 +48,14 @@ class Directory {
   void profile(JsonNode b, int actor) {
     db.one("select id from users where id=? for update", actor);
     require(verify(actor, b.path("currentPassword").asText("")), "Неверный текущий пароль");
+    var name = b.hasNonNull("name") ? text(b, "name") : null;
+    require(name == null || (!name.isBlank() && name.length() <= 255), "Проверьте имя");
     var pwd = b.path("newPassword").asText("");
     db.sql.update(
-        "update users set login=?,password_hash=coalesce(?,password_hash),revision=revision+1 where"
+        "update users set login=?,full_name=coalesce(?,full_name),password_hash=coalesce(?,password_hash),revision=revision+1 where"
             + " id=?",
         login(b),
+        name,
         pwd.isEmpty() ? null : hash(pwd),
         actor);
   }

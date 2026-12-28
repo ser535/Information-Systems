@@ -40,7 +40,7 @@ final class Commands {
 
   record Login(String login, String password) {}
 
-  record Profile(String login, String currentPassword, String newPassword) {}
+  record Profile(String name, String login, String currentPassword, String newPassword) {}
 
   record User(
       Integer id,
